@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.angular/
+coverage/
+*.log
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.idea/
+.history/
+*.swp
+*.swo
+*~
