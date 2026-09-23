@@ -1,0 +1,99 @@
+name: Pull request checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Required checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/ai_requirements_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ai_requirements_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ai_requirements_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Typecheck backend
+        run: npx tsc --noEmit -p tsconfig.json
+        working-directory: backend
+
+      - name: Lint backend
+        run: npm run lint
+        working-directory: backend
+
+      - name: Build backend
+        run: npm run build
+        working-directory: backend
+
+      - name: Test backend units and regressions
+        run: npm test
+        working-directory: backend
+
+      - name: Test backend API end to end
+        run: npm run test:e2e
+        working-directory: backend
+
+      - name: Typecheck frontend app
+        run: npx tsc --noEmit -p tsconfig.app.json
+        working-directory: frontend
+
+      - name: Typecheck frontend unit tests
+        run: npx tsc --noEmit -p tsconfig.spec.json
+        working-directory: frontend
+
+      - name: Typecheck frontend browser tests
+        run: npx tsc --noEmit -p tsconfig.e2e.json
+        working-directory: frontend
+
+      - name: Build frontend
+        run: npm run build
+        working-directory: frontend
+
+      - name: Test frontend units and regressions
+        run: npm run test:unit
+        working-directory: frontend
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      - name: Test frontend browser journeys
+        run: npm run test:e2e
+        working-directory: frontend
