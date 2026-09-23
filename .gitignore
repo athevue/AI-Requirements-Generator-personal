@@ -6,6 +6,12 @@ coverage/
 *.tsbuildinfo
 .env
 .env.*
+!.env.example
+/AGENTS.md
+/CLAUDE.md
+/TEST_CATALOG.md
+playwright-report/
+test-results/
 .DS_Store
 Thumbs.db
 .idea/

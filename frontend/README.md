@@ -38,21 +38,23 @@ This will compile your project and store the build artifacts in the `dist/` dire
 
 ## Running unit tests
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Angular's test builder runs unit and regression specs with Vitest. For a single run, use:
 
 ```bash
-ng test
+npm run test:unit
 ```
+
+Use `npm run test:coverage` for a coverage report. `npm test` runs in watch mode in an interactive terminal.
 
 ## Running end-to-end tests
 
-For end-to-end (e2e) testing, run:
+The frontend uses Playwright for browser tests. Install its Chromium browser once after installing npm packages:
 
 ```bash
-ng e2e
+npx playwright install chromium
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Then run `npm run test:e2e`. Playwright starts the Angular development server automatically and uses a single Chromium project. Run `npm run test:e2e:ui` for its interactive runner. Browser reports and test artifacts are ignored by Git.
 
 ## Additional Resources
 
