@@ -11,7 +11,7 @@ test('application starts without browser errors', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Generated requirements' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Log in' })).toHaveCSS('cursor', 'pointer');
-  await expect(page.getByRole('button', { name: 'Choose TXT or PDF file' })).toHaveCSS(
+  await expect(page.getByRole('button', { name: 'Choose TXT or PDF files' })).toHaveCSS(
     'cursor',
     'pointer',
   );
