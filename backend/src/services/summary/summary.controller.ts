@@ -1,0 +1,64 @@
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { SummaryService } from './summary.service.js';
+
+@Controller('summary') // Creating summary endpoint URL path
+export class SummaryController {
+  constructor(private readonly summaryService: SummaryService) {}
+
+  @Post()
+  @UseInterceptors( // Accepts one file up to 10 MB and one text field
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1 },
+    }),
+  )
+  async summarize(
+    @Body('text') text: unknown,
+    @UploadedFile() file?: { originalname: string; buffer: Buffer },
+  ) {
+    if (file) { // Use one input source per request
+      if (text !== undefined && text !== '') {
+        throw new BadRequestException('Submit either text or a file, not both');
+      }
+      if (!file.buffer.length)
+        throw new BadRequestException('The file is empty');
+      const name = file.originalname.toLowerCase();
+      if (name.endsWith('.pdf')) {
+        // Basic check on the PDF signature, not a full validation
+        if (file.buffer.subarray(0, 5).toString() !== '%PDF-') {
+          throw new BadRequestException('The file is not a valid PDF');
+        }
+        // Send the PDF bytes to the service for Gemini to process
+        return { summary: await this.summaryService.summarizePdf(file.buffer) };
+      }
+      if (!name.endsWith('.txt')) {
+        throw new BadRequestException('Only TXT and PDF files are supported');
+      }
+      // Decode TXT files so they can follow the same path as typed text
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(file.buffer);
+      } catch {
+        throw new BadRequestException('TXT files must use UTF-8 encoding');
+      }
+    }
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new BadRequestException('text must be a non-empty string');
+    }
+
+    if (text.length > 20_000) {
+      throw new BadRequestException('text must be 20,000 characters or less');
+    }
+
+    // Returning generated summary as JSON for the frontend to fetch
+    const summary = await this.summaryService.summarize(text.trim());
+
+    return { summary };
+  }
+}

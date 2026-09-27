@@ -1,0 +1,15 @@
+Study Room Booking App - Meeting Notes
+Sept. 18, 2026 | Team check-in
+Attendees: Maya, Jordan, Chris
+
+We talked about a simple website for students to reserve study rooms at the library. Right now students have to walk around to see what is open, which wastes time, especially during finals.
+
+Stuff we want in the first version:
+- Students should see a list of rooms, how many people fit, and which time slots are open for the selected day. We probably only need to show the next seven days.
+- A student signs in with a school email before booking. They pick a room and a one-hour slot. The same room and time should not be booked twice.
+- On the "My Bookings" page, students can see upcoming reservations and cancel one if their plans change. A canceled slot should show as open again.
+- The library staff needs a basic way to mark a room unavailable if it is being cleaned or repaired. Those times should not appear as bookable.
+
+We did not decide if students should get email reminders yet. For now, a confirmation message on the website is enough.
+
+Next steps: Jordan will sketch the room list page. Maya will figure out what information we need to save for each booking. Chris will ask the library desk whether bookings should be limited per student.
