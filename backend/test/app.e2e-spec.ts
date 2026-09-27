@@ -8,6 +8,8 @@ describe('AppController (e2e)', () => {
 
   beforeEach(async () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/test');
+    vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
+    vi.stubEnv('GEMINI_MODEL', 'test-model');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
