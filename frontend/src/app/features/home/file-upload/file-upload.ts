@@ -44,7 +44,7 @@ export class FileUpload {
 
   protected formatFileSize(file: File): string {
     if (file.size < 1024 * 1024) {
-      return `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      return `${file.size === 0 ? 0 : Math.max(1, Math.round(file.size / 1024))} KB`;
     }
 
     return `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
