@@ -9,8 +9,8 @@ test('application starts without browser errors', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'AI Requirements Generator' })).toBeVisible();
   await expect(page.locator('header').getByRole('img', { name: 'Urban Science' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Generated requirements' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Log in' })).toHaveCSS('cursor', 'pointer');
+  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Log in' })).toHaveCSS('cursor', 'pointer');
   await expect(page.getByRole('button', { name: 'Browse files', exact: true })).toHaveCSS(
     'cursor',
     'pointer',

@@ -25,6 +25,14 @@ describe('AppController (e2e)', () => {
       .expect('Hello World!');
   });
 
+  // Fails validation before any database query, so no database is needed
+  it('/auth/signup (POST) rejects a bad email with 400', () => {
+    return request(app.getHttpServer())
+      .post('/auth/signup')
+      .send({ email: 'bad', username: 'warif_h', password: 'hunter22abc' })
+      .expect(400);
+  });
+
   afterEach(async () => {
     await app.close();
     vi.unstubAllEnvs();

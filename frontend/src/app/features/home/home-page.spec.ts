@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { HomePage } from './home-page';
 
 describe('HomePage', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
   it('shows the input and empty results areas', async () => {
     const fixture = TestBed.createComponent(HomePage);
     await fixture.whenStable();
@@ -14,7 +19,7 @@ describe('HomePage', () => {
     expect(page.querySelector('textarea#source-text')).not.toBeNull();
     expect(page.querySelector('#results-heading')?.textContent).toContain('Generated requirements');
     expect(page.textContent).toContain('No requirements yet');
-    expect(page.querySelector('button[aria-label="Log in"]:disabled')).not.toBeNull();
+    expect(page.querySelector('a[aria-label="Log in"]')?.getAttribute('href')).toBe('/login');
     expect(page.querySelector('button[aria-label="Open navigation"]')).not.toBeNull();
   });
 
