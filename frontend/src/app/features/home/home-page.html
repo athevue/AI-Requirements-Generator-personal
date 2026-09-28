@@ -141,28 +141,30 @@
       >
         <div class="border-b border-line px-6 py-5">
           <div class="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              class="flex size-9 items-center justify-center rounded-md bg-orange-50 text-accent"
-            >
-              <svg
-                class="size-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M8 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9l-5-5H8Z"
-                />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 4v5h5M7 13h10M7 16h7" />
-              </svg>
-            </span>
             <div>
               <h2 id="source-heading" class="text-lg font-semibold text-ink">Your source</h2>
-              <p class="text-sm text-slate-500">Start with text or a document.</p>
+            </div>
+            <div
+              class="relative -my-5 -mr-6 ml-auto flex w-[76px] shrink-0 items-center justify-center self-stretch border-l border-line text-accent"
+            >
+              <button
+                type="button"
+                aria-label="Help for your source"
+                aria-describedby="source-help"
+                class="peer flex size-9 items-center justify-center rounded"
+              >
+                <span
+                  aria-hidden="true"
+                  class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                ></span>
+              </button>
+              <div
+                id="source-help"
+                role="tooltip"
+                class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+              >
+                Type your project details or upload a file.
+              </div>
             </div>
           </div>
         </div>
@@ -245,36 +247,32 @@
       >
         <div class="border-b border-line px-6 py-5">
           <div class="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              class="flex size-9 items-center justify-center rounded-md bg-blue-50 text-link"
-            >
-              <svg
-                class="size-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M8 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9l-5-5H8Z"
-                />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 4v5h5M7 13h10M7 16h7" />
-              </svg>
-            </span>
             <div>
               <h2 id="results-heading" class="text-lg font-semibold text-ink">
                 Generated requirements
               </h2>
-              <p class="text-sm text-slate-500">
-                {{
-                  generatedSummary()
-                    ? 'Review your draft requirements below.'
-                    : 'Your draft will appear in this panel.'
-                }}
-              </p>
+            </div>
+            <div
+              class="relative -my-5 -mr-6 ml-auto flex w-[76px] shrink-0 items-center justify-center self-stretch border-l border-line text-accent"
+            >
+              <button
+                type="button"
+                aria-label="Help for generated requirements"
+                aria-describedby="results-help"
+                class="peer flex size-9 items-center justify-center rounded"
+              >
+                <span
+                  aria-hidden="true"
+                  class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                ></span>
+              </button>
+              <div
+                id="results-help"
+                role="tooltip"
+                class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+              >
+                Your generated requirements appear here.
+              </div>
             </div>
           </div>
         </div>
