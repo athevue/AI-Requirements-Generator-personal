@@ -27,19 +27,24 @@
         <app-urban-science-brand />
       </div>
 
-      <button
-        type="button"
-        disabled
-        aria-label="Log in"
-        title="Login will be available soon"
-        class="flex size-6 shrink-0 items-center justify-center text-white"
-      >
-        <svg aria-hidden="true" class="size-5" fill="currentColor" viewBox="0 0 24 24">
-          <path
-            d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.4 0-8 2.7-8 6v1h16v-1c0-3.3-3.6-6-8-6Z"
-          />
-        </svg>
-      </button>
+      @if (currentUser(); as user) {
+        <div class="flex items-center gap-3 text-sm">
+          <span>{{ user.username }}</span>
+          <button type="button" class="text-link-soft" (click)="logout()">Log out</button>
+        </div>
+      } @else {
+        <a
+          routerLink="/login"
+          aria-label="Log in"
+          class="flex size-6 shrink-0 items-center justify-center text-white"
+        >
+          <svg aria-hidden="true" class="size-5" fill="currentColor" viewBox="0 0 24 24">
+            <path
+              d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.4 0-8 2.7-8 6v1h16v-1c0-3.3-3.6-6-8-6Z"
+            />
+          </svg>
+        </a>
+      }
     </div>
   </header>
 
