@@ -71,7 +71,7 @@ cd frontend
 npm start
 ```
 
-Open http://localhost:4200/.
+Open http://localhost:4200/ or http://127.0.0.1:4200/.
 
 ## Running the Backend
 
@@ -82,7 +82,7 @@ cd backend
 npm run start:dev
 ```
 
-The default NestJS starter responds at http://localhost:3000/.
+The API listens at http://localhost:3000/. The homepage sends text, TXT files, and PDF files to `POST /summary` for Gemini generation. Signup and login use `POST /auth/signup` and `POST /auth/login` with the PostgreSQL `users` table. Login state currently stays in browser memory and is cleared on refresh; it is not yet a persistent authenticated session.
 
 ## Full verification
 

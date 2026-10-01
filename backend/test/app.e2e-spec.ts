@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module.js';
+import { configureApp } from './../src/app.config.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
@@ -15,6 +16,7 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
   });
 
@@ -31,6 +33,17 @@ describe('AppController (e2e)', () => {
       .post('/auth/signup')
       .send({ email: 'bad', username: 'warif_h', password: 'hunter22abc' })
       .expect(400);
+  });
+
+  it('allows browser preflights from both local frontend origins', async () => {
+    for (const origin of ['http://localhost:4200', 'http://127.0.0.1:4200']) {
+      await request(app.getHttpServer())
+        .options('/auth/login')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'POST')
+        .expect(204)
+        .expect('Access-Control-Allow-Origin', origin);
+    }
   });
 
   afterEach(async () => {

@@ -6,7 +6,7 @@ export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: varchar('email', { length: 254 }).notNull().unique(),
   username: varchar('username', { length: 30 }).notNull().unique(),
-  // DOES NOT store the plain password, only the scrypt hash from PasswordService
+  // Store the bcrypt hash, never the plain password.
   passwordHash: text('password_hash').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
