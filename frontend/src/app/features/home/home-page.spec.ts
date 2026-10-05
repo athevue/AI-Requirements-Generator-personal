@@ -12,12 +12,21 @@ describe('HomePage', () => {
     await fixture.whenStable();
 
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('h1')?.textContent).toContain('AI Requirements Generator');
+    expect(page.querySelector('h1')?.textContent).toContain('Create Requirements');
+    expect(page.querySelector('h1')?.closest('section')?.className).toContain('bg-white');
+    expect(page.querySelector('header')?.textContent).toContain('AI Requirements Generator');
+    expect(page.querySelector('#page-heading')?.parentElement?.textContent?.trim()).toBe(
+      'Create Requirements',
+    );
     expect(page.querySelector<HTMLImageElement>('header img[alt="Urban Science"]')?.src).toContain(
       '/usai-logo.svg',
     );
     expect(page.querySelector('textarea#source-text')).not.toBeNull();
     expect(page.querySelector('#results-heading')?.textContent).toContain('Generated requirements');
+    expect(
+      page.querySelector<HTMLButtonElement>('#results button[title="Export is not available yet"]')
+        ?.disabled,
+    ).toBe(true);
     expect(page.textContent).toContain('No requirements yet');
     expect(page.querySelector('a[aria-label="Log in"]')?.getAttribute('href')).toBe('/login');
     expect(page.querySelector('button[aria-label="Open navigation"]')).not.toBeNull();
@@ -67,11 +76,10 @@ describe('HomePage', () => {
     await fixture.whenStable();
     expect(page.querySelector('#main-navigation')).not.toBeNull();
     expect(page.querySelector('#main-navigation img[alt="Urban Science"]')).not.toBeNull();
-    expect(page.querySelector('#main-navigation')?.textContent).toContain(
-      'Explore Other Applications',
-    );
+    expect(page.querySelector('#main-navigation')?.textContent).toContain('Requirements Generator');
+    expect(page.querySelector('#main-navigation a[href="/"]')).not.toBeNull();
 
-    page.querySelector<HTMLAnchorElement>('a[href="#source"]')?.click();
+    page.querySelector<HTMLAnchorElement>('#main-navigation a[href="/"]')?.click();
     await fixture.whenStable();
     expect(page.querySelector('#main-navigation')).toBeNull();
   });
