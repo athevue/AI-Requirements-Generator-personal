@@ -1,0 +1,294 @@
+Feature Flag Group: Scenario 1
+Goal: Need the ability to create and manage a Scenario.
+
+NOTE: Please talk to Julia to understand how the mockups should function if it's not clear from the mockups.
+
+Styling of this feature matches the styling used in other areas of the Map Builder. 
+All labels/text shown should be translatable.
+All numbers and dates shown should be converted to the user's format culture. 
+All settings should reset to tenant defaults when tenant is changed, the browser tab is refreshed, or the user navigates back to map builder from admin tools.
+
+
+Main Requirements:
+This feature belongs to the "Project/Scenario Management" module, created in the linked feature "Create Project". 
+No changes to the Assign Modules Admin Tools page.
+
+A Scenario is one of the study assets and lives in a Project. 
+A Scenario represents modifications to the data elements of a map layer.
+A Scenario creates a new instance/branch of Map Builder to work in isolation of all other scenarios or original state.
+
+A project can have 0 to many scenarios.
+Creation of the scenario will auto-create a new project.  3/5/26: NOTE: this will occur in another feature, here for reference only.
+A scenario can start out as a copy of the Base Map or a copy of another scenario.
+
+All scenarios of the public project are public; all scenarios of the private project are private. 
+A user can delete any scenario existing in the Project the user has access to. 
+
+
+Data created and saved as part of the scenario is called "ScenarioData".
+ScenarioData includes:
+Location layers (added to the map):
+Locations
+Attributes
+I.e., everything in the XLSX part of the import.
+3/5/26: Styling of each map layer 
+Client org layers (added to the map):
+Everything about the hierarchy
+Levels: names, order, relationships, etc.
+GU assignments that make up the lowest level
+Relationship to location layer
+Site assignments for each level
+Attributes
+Colors (RR: for individual PMAs for example)
+3/5/26: Styling of each map layer 
+Distance Rings 
+Notes
+7/7/26: Data Layers (added to the map):
+Data Layers
+Styling of each layer (shade/dot colors, # or ranges, etc.)
+
+ScenarioData doesn't include in this feature (but may include in the future features):
+PowerKPI data
+Pin Label Status - label on/off, fanning of the label
+Ghosting Layer (future feature) - showing a previous location of the moved or deleted pin
+
+3/5/26: ScenarioData doesn't include Location, geography, data layers NOT added to the map.
+
+NOTE: adding/moving/editing/deleting a location will also be saved as part of the ScenarioData.  This will be covered in a different feature.
+
+
+Updated ​7/29/26: 
+Additional Reqs for the DEV's last question:
+Base Map Pill = Copy of the current Base Map in the Map Builder:
+1). Any new features added to the Map Builder Base Map should also be available in the Map Builder pill within a project.
+2). When data is refreshed in the backend, corresponding updates should be reflected in the project's Base Map pill for all layers, whether they are added to the map or not, just as they are in the Map Builder Base Map.
+3). Any changes an Admin makes to layer default settings in Admin Tools should be reflected in the project's Base Map pill, consistent with the Map Builder Base Map.
+4). If a layer or layer group is deleted in Admin Tools, it should also be removed from the project's Base Map pill, just as it is from the Map Builder Base Map.
+5). If a layer is renamed in Admin Tools, the new name should also appear in the project's Base Map pill, consistent with the Map Builder Base Map.
+6). Changes made in the project's Base Map pill are session-only and are not persisted. Once the project is closed or the user navigates away and returns (e.g., go to Admin Tools and back), all changes are lost. When the project is reopened, the Base Map pill displays the default map configuration defined in Admin Tools, just like the Map Builder Base Map.
+
+Summary: Backend data updates/deletions/additions (location, geography, KPIs data) update both 1st and 2nd panels of the Map Builder pill.  Specific layer configurations/layer styling/mile ring, notes and other additions to the map are stored only while the project is open and are lost when user navigates away from the project, just like the Base Map of the Map Builder.
+
+
+3/5/26: 
+Additional Reqs for the DEV's last question:
+Original Pill:
+1. Any new features added to the map or map controls UI should be also visible/available in the Original pill of the Project.
+2. if data gets refreshed on the backend, the Original Pill will point to the new data for all layers (added or not added to the map).
+3. Any changes the Admin user makes to the layer defaults in the Admin Tools do NOT affect layers already added to the map in the Original Pill of the Project.
+4. Any new layers added to the system but not to the map by default in the Admin Tools will also be available in the Original Pill of the Project (in the 2nd panel).
+5. Any new layers added to the system and to the map by default in the Admin Tools will be available in the Original Pill of the Project (in the 2nd panel), but will NOT be added to the map by default (first panel).
+7/24/26:
+6. If a layer is deleted from Admin Tools, if it was already added to the map in the Original Pill, it will be deleted in the Original Pill (in 1st and 2nd panels).  
+7. If a group is deleted from Admin Tools, the layer (already added to the map) that belongs to the group will be deleted as well (in 1st and 2nd panels).  
+8. If a layer is renamed in the Admin Tools, if it was already added to the map in the Original Pill, the new name will be reflected in the Original Pill (1st and 2nd panels).
+9. If a layer group is renamed in the Admin Tools, if a layer that belongs to this group was already added to the map in the Original Pill, the new group name will be shown in the Original Pill (1st and 2nd panels).
+10. If a dataset or KPI was deleted from Admin Tools, the data layer (already added to the map) that was created from that KPI/dataset should also be deleted in the Original pill (1st and 2nd panels).  
+
+Summary: Backend data updates/deletions/additions (location, geography, KPIs data) update both 1st and 2nd panels of the Original Pill.  However, 1st panel does keep specific configurations/layer styling/mile ring and other additions to the map preserved.
+
+3/5/26: 
+Scenario Pill:
+1. Any new features added to the map or map controls UI should be also visible/available in the Scenario Pills of the Project.
+2. if data gets refreshed on the backend, the Scenario data does NOT get refreshed for the layers added to the map, but DOES get refreshed for the layers NOT added to the map.
+3. Any changes the Admin user makes to the layer defaults in the Admin Tools do NOT affect layers already added to the map in the Scenario of the Project.
+4. Any new layers added to the system but not to the map by default in the Admin Tools will also be available in the Scenario of the Project (in the 2nd panel).
+5. Any new layers added to the system and to the map by default in the Admin Tools will be available in the Scenario of the Project (in the 2nd panel), but will NOT be added to the map by default (1st panel).
+7/8/26: 
+6. If a layer is deleted from Admin Tools, if it was already added to the map in the scenario, it should still remain in the Scenario (1st panel).  However, it won't be found in the 2nd panel.  If this layer is removed from the map, it still won't be found in the 2nd panel.
+7. If a group is deleted from Admin Tools, the layer (already added to the map) that belongs to the group should still remain in the Scenario (1st panel).  However, this group won't be found in the 2nd panel.  If this layer is removed from the map, it and its group still won't be found in the 2nd panel.  
+NOTE: The deleted layer/group don't need to be physically deleted from the database, they just need to be removed from UI.
+8. If a layer is renamed in the Admin Tools, if it was already added to the map in the scenario, it won't change its name in the 1st panel, but it will be shown with a new name in the 2nd panel, with a trash can icon as before.
+9. If a layer group is renamed in the Admin Tools, if a layer that belongs to this group was already added to the map in the scenario, its group name won't change the 1st panel but will change in the 2nd panel, and the layer will be shown with a trash can icon as before.
+10. If a dataset or KPI was deleted from Admin Tools, the data layer (already added to the map) that was created from that KPI/dataset should still remain in the scenario (1st panel).  However, it won't be found in the 2nd panel.  If this layer is removed from the map, it still won't be found in the 2nd panel.
+
+Summary:  Backend data updates/deletions/additions (location, geography, KPIs data) only update 2nd panel of the Scenario Pill, never update the 1st panel. 1st panel also keeps specific configurations/layer styling/mile ring and other additions to the map preserved.
+
+Image
+
+
+
+
+
+UI/UX:
+Creating a Scenario
+There are 6 methods to create a Scenario.
+
+Method 1: Via Editing Layer's Data in the Base Map
+If the user edits any Layer's Data in the Map Builder - Base Map (e.g., adding/moving/editing/deleting a location), the Project and Scenario in it are auto-created.  NOTE: Editing layer's data is another future feature, it is here just for reference. 
+
+
+
+Added 7/29/26:
+Method 2: Via Project Creation - see Create Project feature for reqs details Feature 858312.
+
+
+
+
+Updated 7/29/26:
+Method 3: Via "Plus" Sign
+After a Project is created, the Plus sign appears next to the Scenario Pill in the 3rd header area (below the Project Name).
+See attached PDF for styling details.
+Image
+
+When the user clicks on the Plus Sign, the new Scenario is created. 
+ It is shown as a new pill to the right of the previous pill.   
+It is shown as currently selected - Purple color.​ 
+Image
+
+
+
+After a Project is created, the Plus sign appears next to the Original pill/tab in the 3rd header area (below the Project Name).
+See attached PDF for styling details.
+Image
+When the user clicks on the Plus Sign, the Scenario is created. 
+ It is shown as a new pill to the right of the Original pill.   
+It is shown as currently selected - Purple color.​ 
+Image
+
+
+
+
+If the user clicks on the Base Map pill, the Base Map pill becomes selected and shown in Purple color. 
+
+Each Scenario pill is a copy of the Base Map pill (i.e., Base Map) and includes the following items from the Base Map pill:
+Layers added to the map (Location and Geography) 
+Styling of each map layer 
+Distance Rings added to the map
+Notes added to the map
+
+After Scenario pill is created, the changes that user makes to the above items in this Scenario are shown and stored within this Scenario only. 
+
+Added 8/03/26:   After Scenario is created, the Base Map pill goes back to default state.
+
+The user can click on the Plus Sign as many times as they like - each time the new copy of the Base Map pill will be created and shown as a new Scenario pill.
+Each new Scenario pill will be shown as the last pill.
+The Plus sign will always be shown at the very end.
+5/11/26: If Scenario pills do not fit in 1 row of the header area, show scroll arrows on both sides of the Scenario row, which user can click on to see other currently hidden Scenarios.
+
+By default, the name of the first scenario is "Scenario 1".  The default name of the 2nd scenario shown will be "Scenario 2", and so on. 
+The default scenario name is translatable to other languages.  
+If the user renames the first scenario to something else, the 2nd scenario created will be called "Scenario 1" by default. (See below the reqs about Renaming function).
+
+Each scenario pill has a circle with 3 dots next to the Scenario name; it is right-aligned within the pill.
+Clicking on this circle opens 3 functions: Duplicate, Rename and Delete.
+The user can view and use these functions on any of the Scenario pills, not just the currently selected one.
+Image
+
+Duplicate - allows duplicating the current scenario as the new scenario - see below Method 3.
+
+Rename - allows renaming the current scenario.
+Selecting this option places the cursor in the Scenario pill and allows the user to type the new name in the pill area (See how Distance Rings renaming is currently working; do the same thing).
+Character limit for the scenario name = 30?  Discuss with Practice what makes sense here during implementation.
+The user is NOT allowed to type a scenario name longer than the character limit.
+The scenario name needs to be unique within a Project. 
+If user types a duplicate scenario name and leaves the pill area, show a validation error "Duplicate Name" in the header area above the scenario header area. It will show for 2, 3 seconds and disappear. 
+Image
+The validation error text is translatable to other languages.
+If the user leaves the project without fixing the error, revert the scenario name back to the previous name.
+If user empties the scenario name and leaves the pill area, revert the name back to the previous name.
+
+Delete - allows deleting the current scenario.
+A user with access to the project can delete any scenario within this project.
+When the selected Scenario pill is deleted, the Base Map pill becomes selected.
+If the deleted Scenario pill wasn't the selected one, the currently selected pill (Base Map or Scenario) remains selected.
+
+Clicking the Delete option opens up the confirmation modal.
+Confirmation modal text: "This scenario will be deleted and cannot be recovered. Do you wish to proceed?"
+If user clicks "Delete Scenario", this scenario will be deleted - the pill will be removed.
+The text is translatable to other languages.
+Image
+
+Order of the Scenario pills cannot be changed; they always appear in the order of creation.
+
+
+
+
+Method 4: Via a Duplicate of existing scenario
+Image
+
+Clicking on the Duplicate option will create a new Scenario pill that is the exact copy of the current scenario and will include the following items from the current scenario pill:
+Layers added to the map (Location and Geography) 
+Styling of each map layer 
+Distance Rings added to the map
+Notes added to the map
+ 
+After that, the changes that user makes to the above items (they include styling of each map layer) in the new scenario are shown/stored within this new scenario only; they don't affect the original scenario. 
+
+The user can click on Duplicate option as many times as they like - each time the new copy of this scenario will be created and shown as a new scenario pill.
+
+Each new scenario pill added is shown as currently selected - Purple color.​ 
+It is also shown as the last pill. 
+The Plus sign will always be shown at the very end.
+(See above in Method 3 the reqs about the default names for the scenario pills.)
+
+
+
+
+Updated 8/20/26:
+Method 5: Via the link in the toast
+
+When the user makes a new non-underlying data change to the Base Map pill (e.g., turning off a layer or changing the order of the layers) once the project is created, the toast appears in the bottom right of the map - current location.
+NOTE: this is the same toast that appears when user makes a first change in the Base Map (before any project is open) - see Create Project feature - Feature 858312.
+The message in the toast: "There are unsaved changes to this map.  Create a Scenario to save." - same message as before.
+"Create a Scenario" is a link that user can click on to create a new Scenario within this project.
+If user clicks on the link, the new Scenario is created, the toast goes away, and the Base Map pill in this Project goes back to default state.
+If user clicks X, the new Scenario is NOT created, and user can continue working in the Base Map pill and making non-underlying data changes.
+Image
+Besides clicking on X, the toast remains on the screen in the Base Map pill ONLY and only within the current session until the following actions are performed (i.e., different behavior from regular toasts):
+the user clicks on the "Create a Scenario" link in the toast or 
+the user clicks on the + sign to create a new scenario or
+the user closes this project or
+the user opens a different project or
+the user navigates to Admin Tools and back or
+the user logs out and logs back in,
+i.e., the toast remains on the screen until user's changes to the Base map pill are reset to the default state set in the Admin Tools or until user clicks on X.
+Once the Base Map pill is reset to default state, the next time the user makes any first non-underlying data change to the Base Map pill in the Project, the toast appears again.
+
+
+Added 8/20/26:  
+Method 6: Via Editing Layer's Data in the Base Map pill
+
+When the user makes a first underlying data change to the Base Map pill in the project (e.g., adding or deleting location or changing geography assignment), the new scenario is auto-created and user is navigated to this scenario.  NOTE: examples listed are future features.
+The data change is stored within this new scenario.
+Show a toast in the usual location with a message: "A new scenario was created." - This toast should function like regular toasts in the Map Builder (i.e., should disappear after a configurable amount of time).
+NOTE: This toast should appear only in this case; it should NOT appear when the project is auto-created with a scenario in it, because we already have a "new project was created" pop-up.
+If user manually navigates back to the Base Map pill, it is reset to the default state. - same behavior as described above.
+
+
+
+
+
+
+Saving the Scenario
+The scenario changes are auto-saved with the project, no save button is needed.
+See above Main Requirements section for the ScenarioData details saved with the scenario.
+
+
+
+Added 7/23/26: 
+Error Handling
+If creating a scenario has failed on auto-save, show the "Error/Fail" toast to the end users.
+Use our existing toast style for the toast that appears in the bottom right corner of the map.
+Show this text: "An error occurred while saving the scenario. Please try again."
+Since it's failed and there is no "Save button" to resave, the map should revert to the state it was before user tried to create a scenario.
+
+If editing a scenario (e.g., adding a mile ring) and saving the edit has failed on auto-save, show the "Error/Fail" toast to the end users.
+Show this text: "An error occurred while saving the scenario. Please try again."
+Since it's failed and there is no "Save button" to resave, the map should revert to the state it was before the current action that prompted the Save (e.g., no mile ring is added to the map).
+
+If deleting a scenario has failed, show the "Error/Fail" toast to the end users.
+Show this text: "An error occurred while deleting the scenario. Please try again."
+Since it's failed, the map should revert to the state it was before user tried to delete a scenario.
+
+
+
+
+7/24/26:
+Reset to Defaults for Geography and Data Layers in the Scenario
+If a Geography Layer or Data Layer is added to the map in the Project, and the user modifies its settings in the 2nd panel (changing the layer shade color, etc.), those settings are saved as part of the Scenario inside the Project.
+When the user selects Reset to Defaults (or Defaults for Geography Layers) in this Project, the layer settings revert to their default state of the Base map.
+If this layer's default settings were updated by the Admin user in the Admin Tools, clicking on the Reset to Defaults reverts them to the new default state set by the Admin user (in the user's next session or if user refreshes the page - same as how it currently functions in the Map Builder's Base Map).
+If this layer was deleted by the Admin user in the Admin Tools, there is no longer the Default State to go back to, therefore the Reset to Defaults (or Defaults) option should be disabled in the Scenario Pill of the Project.  
+NOTE: in all above bullet points, we're talking about styling/configuration changes to the layer, not to the underlying data. Reset to Defaults will not change the underlying data (location, geography, KPI data) in the Scenario pill.
+
