@@ -1,3 +1,3 @@
 // Export PostgreSQL tables and relations here as features are added.
 // Use drizzle-orm/pg-core for table definitions.
-export {};
+export * from './users.js';

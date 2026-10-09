@@ -8,6 +8,8 @@ describe('AppController (e2e)', () => {
 
   beforeEach(async () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/test');
+    vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
+    vi.stubEnv('GEMINI_MODEL', 'test-model');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -21,6 +23,14 @@ describe('AppController (e2e)', () => {
       .get('/')
       .expect(200)
       .expect('Hello World!');
+  });
+
+  // Fails validation before any database query, so no database is needed
+  it('/auth/signup (POST) rejects a bad email with 400', () => {
+    return request(app.getHttpServer())
+      .post('/auth/signup')
+      .send({ email: 'bad', username: 'warif_h', password: 'hunter22abc' })
+      .expect(400);
   });
 
   afterEach(async () => {

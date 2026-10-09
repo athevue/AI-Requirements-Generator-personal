@@ -1,1 +1,41 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@theme {
+  --color-frame: #414551;
+  --color-link: #0092fc;
+  --color-link-soft: #66ccff;
+  --color-line: #e2e2e2;
+  --color-accent: #ff7b1c;
+  --color-canvas: #f2f2f2;
+  --color-ink: #27313f;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+/* Keep logos and icons from being selected or dragged */
+img,
+svg {
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+button,
+a,
+[role='button'] {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-link);
+  outline-offset: 3px;
+}

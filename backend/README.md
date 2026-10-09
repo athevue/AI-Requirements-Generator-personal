@@ -19,7 +19,7 @@ Define PostgreSQL tables with `drizzle-orm/pg-core` and export them from the dat
 | `npm run db:generate` | Generate a migration after changing the schema; review the resulting SQL and snapshot. |
 | `npm run db:migrate`  | Apply pending migrations to the database identified by `DATABASE_URL`.                 |
 
-Run migrations as an explicit deployment step. Do not run them at application startup or use schema push on a shared database. If adopting an existing populated database, introspect and baseline it before generating an initial migration. No domain tables or migrations have been created yet.
+Run migrations as an explicit deployment step. Do not run them at application startup or use schema push on a shared database. If adopting an existing populated database, introspect and baseline it before generating an initial migration. The first migration creates the `users` table used by signup and login (`POST /auth/signup`, `POST /auth/login`).
 
 ## Checks
 
