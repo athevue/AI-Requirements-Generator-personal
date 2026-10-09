@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { SummaryController } from './summary.controller.js';
 import { SummaryService } from './summary.service.js';
 
@@ -33,7 +34,20 @@ describe('SummaryController uploads', () => {
     ).toEqual({ summary: 'PDF summary' });
     expect(summarizePdf).toHaveBeenCalledWith(buffer);
   });
+  it('extracts DOCX paragraphs and tables before sending text to AI', async () => {
+    const buffer = readFileSync(new URL('./fixtures/requirements.docx', import.meta.url));
+    expect(await controller.summarize(undefined, {
+      originalname: 'requirements.DOCX', buffer,
+    })).toEqual({ summary: 'Text summary' });
+    expect(summarize).toHaveBeenCalledWith(
+      'Users can create scenarios.\n\nScenario names must be unique.',
+    );
+    expect(summarizePdf).not.toHaveBeenCalled();
+  });
   it.each([
+    ['notes.docx', Buffer.from('not a DOCX')],
+    ['notes.docx', Buffer.alloc(0)],
+    ['notes.doc', Buffer.from('legacy document')],
     ['notes.pdf', Buffer.from('not a PDF')],
     ['notes.exe', Buffer.from('content')],
     ['notes.txt', Buffer.alloc(0)],
