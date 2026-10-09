@@ -1,3 +1,4 @@
+import mammoth from 'mammoth';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   BadRequestException,
@@ -38,14 +39,22 @@ export class SummaryController {
         // Send the PDF bytes to the service for Gemini to process
         return { summary: await this.summaryService.summarizePdf(file.buffer) };
       }
-      if (!name.endsWith('.txt')) {
-        throw new BadRequestException('Only TXT and PDF files are supported');
-      }
-      // Decode TXT files so they can follow the same path as typed text
-      try {
-        text = new TextDecoder('utf-8', { fatal: true }).decode(file.buffer);
-      } catch {
-        throw new BadRequestException('TXT files must use UTF-8 encoding');
+      if (name.endsWith('.docx')) {
+        try {
+          const result = await mammoth.extractRawText({ buffer: file.buffer });
+          text = result.value;
+        } catch {
+          throw new BadRequestException('The file is not a valid readable DOCX');
+        }
+      } else if (name.endsWith('.txt')) {
+        // Decode TXT files so they can follow the same path as typed text
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(file.buffer);
+        } catch {
+          throw new BadRequestException('TXT files must use UTF-8 encoding');
+        }
+      } else {
+        throw new BadRequestException('Only TXT, PDF, and DOCX files are supported');
       }
     }
     if (typeof text !== 'string' || !text.trim()) {
