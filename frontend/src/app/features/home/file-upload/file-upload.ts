@@ -58,8 +58,8 @@ export class FileUpload {
 
     for (const file of Array.from(fileList)) {
       const extension = file.name.split('.').pop()?.toLowerCase();
-      if (extension !== 'txt' && extension !== 'pdf') {
-        errors.push(`${file.name}: choose a TXT or PDF file.`);
+      if (extension !== 'txt' && extension !== 'pdf' && extension !== 'docx') {
+        errors.push(`${file.name}: choose a TXT, PDF, or DOCX file.`);
         continue;
       }
 

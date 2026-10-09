@@ -12,10 +12,10 @@
     <input
       #fileInput
       type="file"
-      accept=".txt,.pdf"
+      accept=".txt,.pdf,.docx"
       multiple
       class="sr-only"
-      aria-label="Choose TXT or PDF files"
+      aria-label="Choose TXT, PDF, or DOCX files"
       (change)="onFileInput($event)"
     />
     <svg
@@ -33,7 +33,7 @@
       />
     </svg>
     <div class="min-w-0 flex-1">
-      <p class="text-sm font-medium text-ink">Drop TXT or PDF files here</p>
+      <p class="text-sm font-medium text-ink">Drop TXT, PDF, or DOCX files here</p>
       <p class="text-xs text-slate-500">Up to 10 MB per file</p>
     </div>
     <button
