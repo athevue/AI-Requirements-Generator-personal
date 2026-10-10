@@ -1,35 +1,16 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
-import { UrbanScienceBrand } from '../../shared/components/urban-science-brand/urban-science-brand';
+import { Component, computed, signal } from '@angular/core';
 import { FileUpload } from './file-upload/file-upload';
 
 @Component({
-  imports: [RouterLink, UrbanScienceBrand, FileUpload],
+  imports: [FileUpload],
   selector: 'app-home-page',
   templateUrl: './home-page.html',
 })
 export class HomePage {
-  private readonly auth = inject(AuthService);
-  protected readonly currentUser = this.auth.currentUser;
-
-  protected logout(): void {
-    this.auth.logout();
-  }
-
-  protected readonly menuOpen = signal(false);
   protected readonly selectedFiles = signal<File[]>([]);
 
   protected onFilesChanged(files: File[]): void {
     this.selectedFiles.set(files);
-  }
-
-  protected openMenu(): void {
-    this.menuOpen.set(true);
-  }
-
-  protected closeMenu(): void {
-    this.menuOpen.set(false);
   }
 
   // Signals for generating requirements
@@ -80,7 +61,6 @@ export class HomePage {
 
     return rows;
   });
-
 
   // Generate requirements method
   protected async generateRequirements(): Promise<void> {

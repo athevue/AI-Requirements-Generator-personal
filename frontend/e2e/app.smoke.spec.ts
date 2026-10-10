@@ -22,7 +22,10 @@ test('application starts without browser errors', async ({ page }) => {
   );
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link').click();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Create Requirements' })
+    .click();
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
@@ -63,7 +66,7 @@ test('header and navigation fit a narrow viewport', async ({ page }) => {
   const drawer = page.locator('#main-navigation');
   await expect(drawer).toBeVisible();
   expect((await drawer.boundingBox())?.width).toBe(300);
-  await drawer.getByRole('link', { name: 'Requirements Generator' }).click();
+  await drawer.getByRole('link', { name: 'Create Requirements' }).click();
   await expect(drawer).toHaveCount(0);
 });
 
@@ -76,9 +79,35 @@ test('page headings have matching size and band height across routes', async ({ 
   const homeBandHeight = (await band.boundingBox())!.height;
   const homeFontSize = await heading.evaluate((element) => getComputedStyle(element).fontSize);
 
-  for (const route of ['/login', '/signup']) {
+  for (const route of ['/dashboard', '/login', '/signup']) {
     await page.goto(route);
     expect((await band.boundingBox())!.height).toBe(homeBandHeight);
     await expect(heading).toHaveCSS('font-size', homeFontSize);
   }
+});
+
+test('Dashboard skeleton is reachable from the sidebar and returns to Create Requirements', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
+  await expect(menu.getByRole('link')).toHaveText(['Dashboard', 'Create Requirements']);
+  await menu.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Generation history' });
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Title',
+    'Last updated',
+    'Source',
+    'Export',
+  ]);
+  await expect(page.getByText('No generations to display.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Create Requirements' })
+    .click();
+  await expect(page).toHaveURL('/');
 });
