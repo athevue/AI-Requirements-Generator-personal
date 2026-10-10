@@ -303,6 +303,9 @@
                     @if (row.description) {
                       <p>{{ row.description }}</p>
                     }
+                    @if (metricSummary(row.metrics)) {
+                      <p class="text-xs text-slate-500">{{ metricSummary(row.metrics) }}</p>
+                    }
                   </div>
                 } @else if (row.type === 'text') {
                   <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
@@ -317,9 +320,21 @@
                     @if (row.description) {
                       - {{ row.description }}
                     }
+                    @if (metricSummary(row.metrics)) {
+                      <span class="block text-xs text-slate-500">{{ metricSummary(row.metrics) }}</span>
+                    }
                   </p>
                 }
               }
+            </div>
+            <div class="mt-6 flex justify-end">
+              <button
+                type="button"
+                class="rounded bg-frame px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+                (click)="exportCsv()"
+              >
+                Export to Azure DevOps CSV
+              </button>
             </div>
           } @else {
             <div class="flex min-h-64 flex-col items-center justify-center text-center">

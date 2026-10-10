@@ -4,6 +4,9 @@ import { AuthService } from '../../core/services/auth.service';
 import { UrbanScienceBrand } from '../../shared/components/urban-science-brand/urban-science-brand';
 import { FileUpload } from './file-upload/file-upload';
 
+// Azure DevOps (Scrum) fields exported alongside each work item
+const METRIC_COLUMNS = ['Priority', 'Effort', 'Business Value', 'Time Criticality', 'Remaining Work'];
+
 @Component({
   imports: [RouterLink, UrbanScienceBrand, FileUpload],
   selector: 'app-home-page',
@@ -42,7 +45,7 @@ export class HomePage {
   protected readonly requirementRows = computed(() => {
     const lines = this.generatedSummary().split(/\r?\n/);
     const rows = [];
-
+    const metricNames = METRIC_COLUMNS;
     for (const line of lines) {
       const text = line.trim();
       if (text === '') {
@@ -52,7 +55,7 @@ export class HomePage {
       // Look for a Feature, Backlog Item, or Task label after an optional bullet
       const match = text.match(/^(?:[-*•]\s+)?(Feature|Backlog Item|Task):\s*(.+)$/i);
       if (!match) {
-        rows.push({ type: 'text', label: '', title: '', description: line });
+        rows.push({ type: 'text', label: '', title: '', description: line, metrics: {} as Record<string, string> });
         continue;
       }
 
@@ -64,8 +67,21 @@ export class HomePage {
         label = 'Backlog item';
       }
 
+      // Estimates look like "Field: value" anywhere after the summary; strip them from the text
+      const metrics: Record<string, string> = {};
+      const metricPattern = /\s*[|;,(]?\s*\b(Priority|Effort|Business Value|Time Criticality|Remaining Work)\s*[:=]\s*(\d+)(?:\s*hours?|\s*h|\s*pts?|\s*points?)?\)?/gi;
+      const content = match[2]
+        .replace(metricPattern, (_all, name: string, value: string) => {
+          const known = metricNames.find((n) => n.toLowerCase() === name.toLowerCase());
+          if (known) {
+            metrics[known] = value;
+          }
+          return '';
+        })
+        .replace(/\s*\|\s*$/, '')
+        .trim();
+
       // Split the title and description at the first spaced dash
-      const content = match[2];
       const separator = content.match(/\s+[-–—]\s+/);
       let title = content;
       let description = '';
@@ -75,12 +91,67 @@ export class HomePage {
         description = content.slice(separator.index + separator[0].length);
       }
 
-      rows.push({ type, label, title, description });
+      rows.push({ type, label, title, description, metrics });
     }
 
     return rows;
   });
 
+
+  protected metricSummary(metrics: Record<string, string>): string {
+    return METRIC_COLUMNS.filter((name) => metrics[name]).map((name) => `${name}: ${metrics[name]}`).join(' · ');
+  }
+
+  // Export in Azure DevOps import format: hierarchy via Title 1/2/3 columns
+  protected exportCsv(): void {
+    const levels: Record<string, { level: number; workItemType: string }> = {
+      feature: { level: 1, workItemType: 'Feature' },
+      'backlog item': { level: 2, workItemType: 'Product Backlog Item' },
+      task: { level: 3, workItemType: 'Task' },
+    };
+    const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const lines = [['Work Item Type', 'Title 1', 'Title 2', 'Title 3', 'Description', ...METRIC_COLUMNS].join(',')];
+
+    for (const row of this.requirementRows()) {
+      const info = levels[row.type];
+      if (!info) {
+        continue;
+      }
+      const titles = ['', '', ''];
+      titles[info.level - 1] = row.title.trim();
+      // Priority is required by Azure DevOps, so default to medium when missing
+      const metrics = METRIC_COLUMNS.map((name) =>
+        row.metrics[name] ?? (name === 'Priority' ? '2' : ''),
+      );
+      lines.push(
+        [info.workItemType, ...titles, row.description.trim(), ...metrics].map(escape).join(','),
+      );
+    }
+
+    if (lines.length === 1) {
+      this.generationError.set('No Feature, Backlog Item, or Task rows to export.');
+      return;
+    }
+
+    const firstFeature = this.requirementRows().find((row) => row.type === 'feature');
+    const slug = (firstFeature?.title ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 50)
+      .replace(/-+$/, '');
+    const fileName = slug
+      ? `${slug}-requirements.csv`
+      : `requirements-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   // Generate requirements method
   protected async generateRequirements(): Promise<void> {
