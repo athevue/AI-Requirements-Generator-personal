@@ -282,7 +282,7 @@
           </div>
         </div>
 
-        <div class="flex-1 p-5 sm:p-6" aria-live="polite" [attr.aria-busy]="isGenerating()">
+        <div class="flex flex-1 flex-col p-5 sm:p-6" aria-live="polite" [attr.aria-busy]="isGenerating()">
           @if (isGenerating()) {
             <div
               role="status"
@@ -303,6 +303,9 @@
                     @if (row.description) {
                       <p>{{ row.description }}</p>
                     }
+                    @if (metricSummary(row.metrics)) {
+                      <p class="text-xs text-slate-500">{{ metricSummary(row.metrics) }}</p>
+                    }
                   </div>
                 } @else if (row.type === 'text') {
                   <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
@@ -316,6 +319,9 @@
                     ><strong class="font-semibold">{{ row.label }}: {{ row.title }}</strong>
                     @if (row.description) {
                       - {{ row.description }}
+                    }
+                    @if (metricSummary(row.metrics)) {
+                      <span class="block text-xs text-slate-500">{{ metricSummary(row.metrics) }}</span>
                     }
                   </p>
                 }
@@ -345,6 +351,33 @@
               <p class="mt-2 max-w-sm text-sm leading-6 text-slate-500">
                 Enter a project description or import a document, then select Generate requirements.
               </p>
+            </div>
+          }
+
+          <!-- Export Button -->
+          @if (generatedSummary() && !isGenerating()) {
+            <div class="mt-auto border-t border-line pt-5">
+              <button
+                type="button"
+                (click)="exportCsv()"
+                class="flex w-full items-center justify-center gap-2 rounded-md bg-link px-5 py-3 text-sm font-semibold text-white sm:w-auto"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="size-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+                  />
+                </svg>
+                Export to Azure DevOps CSV
+              </button>
             </div>
           }
         </div>
