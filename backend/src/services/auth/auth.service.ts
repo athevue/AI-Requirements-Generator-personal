@@ -68,6 +68,15 @@ export class AuthService {
     }
     return toPublicUser(user);
   }
+
+  // The signed-in user, for restoring the session when the page reloads
+  async me(userId: string): Promise<PublicUser> {
+    const user = await this.users.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('Please log in to continue');
+    }
+    return toPublicUser(user);
+  }
 }
 
 // Anything that isn't text (missing, a number, an object) becomes ''

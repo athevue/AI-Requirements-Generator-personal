@@ -10,6 +10,7 @@ describe('AppController (e2e)', () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/test');
     vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
     vi.stubEnv('GEMINI_MODEL', 'test-model');
+    vi.stubEnv('JWT_SECRET', 'test-jwt-secret');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -38,6 +39,14 @@ describe('AppController (e2e)', () => {
       .post('/auth/signup')
       .send({ email: 'a@b.co', password: 'hunter22abc' })
       .expect(400);
+  });
+
+  // Without a session cookie the app's endpoints are locked
+  it('/summary (POST) needs a login', () => {
+    return request(app.getHttpServer())
+      .post('/summary')
+      .field('text', 'Build a login page')
+      .expect(401);
   });
 
   afterEach(async () => {

@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
+import { Router, RouterLink } from '@angular/router';
+import { API_URL, AuthService } from '../../core/services/auth.service';
 import { UrbanScienceBrand } from '../../shared/components/urban-science-brand/urban-science-brand';
 import { FileUpload } from './file-upload/file-upload';
 
@@ -16,8 +16,11 @@ export class HomePage {
   private readonly auth = inject(AuthService);
   protected readonly currentUser = this.auth.currentUser;
 
-  protected logout(): void {
-    this.auth.logout();
+  private readonly router = inject(Router);
+
+  protected async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/login');
   }
 
   protected readonly menuOpen = signal(false);
@@ -96,7 +99,6 @@ export class HomePage {
 
     return rows;
   });
-
 
   protected metricSummary(metrics: Record<string, string>): string {
     return METRIC_COLUMNS.filter((name) => metrics[name]).map((name) => `${name}: ${metrics[name]}`).join(' · ');
@@ -195,10 +197,17 @@ export class HomePage {
 
     // POSTing a request to the backend via summary endpoint
     try {
-      const response = await fetch('http://localhost:3000/summary', {
+      const response = await fetch(`${API_URL}/summary`, {
         method: 'POST',
         body,
+        credentials: 'include', // sends the session cookie
       });
+
+      // The session expired, so log in again
+      if (response.status === 401) {
+        await this.logout();
+        return;
+      }
 
       if (!response.ok) {
         const errorBody = await response.json().catch(() => null);

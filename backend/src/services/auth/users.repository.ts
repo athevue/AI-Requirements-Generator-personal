@@ -19,6 +19,15 @@ export class UsersRepository {
     return user;
   }
 
+  async findById(id: string): Promise<User | undefined> {
+    const [user] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+    return user;
+  }
+
   async create(user: NewUser): Promise<User> {
     const [created] = await this.db.insert(users).values(user).returning();
     return created;
