@@ -15,9 +15,10 @@ export class LoginPage {
 
   protected readonly error = signal('');
   protected readonly loading = signal(false);
+  protected readonly showPassword = signal(false);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    identifier: ['', Validators.required], // email or username
+    email: ['', Validators.required],
     password: ['', Validators.required],
   });
 
@@ -26,11 +27,11 @@ export class LoginPage {
       this.form.markAllAsTouched();
       return;
     }
-    const { identifier, password } = this.form.getRawValue();
+    const { email, password } = this.form.getRawValue();
     this.loading.set(true);
     this.error.set('');
     try {
-      await this.auth.login(identifier, password);
+      await this.auth.login(email, password);
       await this.router.navigateByUrl('/');
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Something went wrong.');

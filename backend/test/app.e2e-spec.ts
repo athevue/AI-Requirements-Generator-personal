@@ -29,7 +29,14 @@ describe('AppController (e2e)', () => {
   it('/auth/signup (POST) rejects a bad email with 400', () => {
     return request(app.getHttpServer())
       .post('/auth/signup')
-      .send({ email: 'bad', username: 'warif_h', password: 'hunter22abc' })
+      .send({ email: 'bad', password: 'Hunter22abc!' })
+      .expect(400);
+  });
+
+  it('/auth/signup (POST) rejects a weak password with 400', () => {
+    return request(app.getHttpServer())
+      .post('/auth/signup')
+      .send({ email: 'a@b.co', password: 'hunter22abc' })
       .expect(400);
   });
 

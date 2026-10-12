@@ -6,17 +6,12 @@ import {
 } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import type { User } from '../../database/schema/index.js';
+import { EMAIL_PATTERN, unmetPasswordRules } from './auth-rules.js';
 import { UsersRepository } from './users.repository.js';
 
-// What the frontend sends
-export interface SignupBody {
+// What the frontend sends (same shape for signup and login)
+export interface AuthBody {
   email?: unknown;
-  username?: unknown;
-  password?: unknown;
-}
-
-export interface LoginBody {
-  identifier?: unknown; // email or username
   password?: unknown;
 }
 
@@ -24,59 +19,52 @@ export interface LoginBody {
 export interface PublicUser {
   id: string;
   email: string;
-  username: string;
 }
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
 
 @Injectable()
 export class AuthService {
   constructor(private readonly users: UsersRepository) {}
 
-  async signup(body: SignupBody): Promise<PublicUser> {
+  async signup(body: AuthBody): Promise<PublicUser> {
     // 1. Clean up and check the input
     const email = text(body.email).trim().toLowerCase();
-    const username = text(body.username).trim().toLowerCase();
     const password = text(body.password);
 
     if (!EMAIL_PATTERN.test(email)) {
       throw new BadRequestException('Enter a valid email address');
     }
-    if (!USERNAME_PATTERN.test(username)) {
-      throw new BadRequestException(
-        'Username must be 3 to 30 letters, numbers, or underscores',
-      );
-    }
-    if (password.length < 8) {
-      throw new BadRequestException('Password must be at least 8 characters');
+    const unmet = unmetPasswordRules(password);
+    if (unmet.length > 0) {
+      const missing = unmet.map((rule) => rule.label.toLowerCase());
+      throw new BadRequestException(`Password needs: ${missing.join(', ')}`);
     }
 
-    // 2. Make sure nobody already has this email or username
-    const existing = await this.users.findByEmailOrUsername(email, username);
-    if (existing) {
-      throw new ConflictException(
-        'An account with that email or username already exists',
-      );
+    // 2. Make sure nobody already has this email.
+    // `field` tells the signup page which box to show the message under.
+    if (await this.users.findByEmail(email)) {
+      throw new ConflictException({
+        statusCode: 409,
+        field: 'email',
+        message: 'This email is already registered',
+      });
     }
 
     // 3. Hash the password and save the user
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await this.users.create({ email, username, passwordHash });
+    const user = await this.users.create({ email, passwordHash });
     return toPublicUser(user);
   }
 
-  async login(body: LoginBody): Promise<PublicUser> {
-    const identifier = text(body.identifier).trim().toLowerCase();
+  async login(body: AuthBody): Promise<PublicUser> {
+    const email = text(body.email).trim().toLowerCase();
     const password = text(body.password);
 
-    // Look the user up by email or username
-    const user = await this.users.findByEmailOrUsername(identifier, identifier);
+    const user = await this.users.findByEmail(email);
 
     // Same message whether the account is missing or the password is wrong
     // so the form can't be used to find out which emails are registered
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      throw new UnauthorizedException('Invalid email/username or password');
+      throw new UnauthorizedException('Invalid email or password');
     }
     return toPublicUser(user);
   }
@@ -88,5 +76,5 @@ function text(value: unknown): string {
 }
 
 function toPublicUser(user: User): PublicUser {
-  return { id: user.id, email: user.email, username: user.username };
+  return { id: user.id, email: user.email };
 }

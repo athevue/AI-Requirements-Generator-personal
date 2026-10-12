@@ -29,7 +29,7 @@
 
       @if (currentUser(); as user) {
         <div class="flex items-center gap-3 text-sm">
-          <span>{{ user.username }}</span>
+          <span>{{ user.email }}</span>
           <button type="button" class="text-link-soft" (click)="logout()">Log out</button>
         </div>
       } @else {
