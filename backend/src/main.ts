@@ -1,13 +1,18 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Allowing frontend to contact the backend
+  // Reads the session cookie on each request
+  app.use(cookieParser());
+
+  // Allowing frontend to contact the backend and send the session cookie
   app.enableCors({
-    origin: 'http://localhost:4200'
+    origin: 'http://localhost:4200',
+    credentials: true,
   });
 
   app.enableShutdownHooks();

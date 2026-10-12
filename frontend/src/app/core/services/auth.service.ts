@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 // Where the backend runs
-const API_URL = 'http://localhost:3000';
+export const API_URL = 'http://localhost:3000';
 
 export interface AuthUser {
   id: string;
@@ -20,24 +20,45 @@ export class AuthError extends Error {
 }
 
 // Sends signup and login requests and remembers who is signed in.
-// The user is only kept in memory for now, so refreshing the page signs out.
+// The backend keeps the session in an httpOnly cookie, so a page refresh
+// asks the backend who is signed in (see restoreSession).
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   // null means nobody is signed in
   readonly currentUser = signal<AuthUser | null>(null);
 
+  private restoring?: Promise<AuthUser | null>;
+
+  // Asks the backend once per page load who is signed in.
+  // Route guards wait for this before deciding where to send the user.
+  restoreSession(): Promise<AuthUser | null> {
+    this.restoring ??= fetch(`${API_URL}/auth/me`, { credentials: 'include' })
+      .then(async (response) => (response.ok ? (await response.json()).user : null))
+      .catch(() => null)
+      .then((user: AuthUser | null) => this.setUser(user));
+    return this.restoring;
+  }
+
   async signup(email: string, password: string): Promise<void> {
-    const user = await post('/auth/signup', { email, password });
-    this.currentUser.set(user);
+    this.setUser(await post('/auth/signup', { email, password }));
   }
 
   async login(email: string, password: string): Promise<void> {
-    const user = await post('/auth/login', { email, password });
-    this.currentUser.set(user);
+    this.setUser(await post('/auth/login', { email, password }));
   }
 
-  logout(): void {
-    this.currentUser.set(null);
+  async logout(): Promise<void> {
+    await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(
+      () => undefined,
+    );
+    this.setUser(null);
+  }
+
+  // Also updates the saved answer so route guards see the change right away
+  private setUser(user: AuthUser | null): AuthUser | null {
+    this.currentUser.set(user);
+    this.restoring = Promise.resolve(user);
+    return user;
   }
 }
 
@@ -50,6 +71,7 @@ async function post(path: string, body: object): Promise<AuthUser> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      credentials: 'include', // lets the backend set the session cookie
     });
   } catch {
     throw new AuthError('Could not reach the server. Is the backend running?');
