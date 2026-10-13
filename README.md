@@ -82,7 +82,7 @@ cd backend
 npm run start:dev
 ```
 
-The default NestJS starter responds at http://localhost:3000/.
+The API listens at http://localhost:3000/. Create Requirements sends text, TXT, PDF, and DOCX files to `POST /summary` for Gemini generation. Signup and login use `POST /auth/signup` and `POST /auth/login` with the PostgreSQL `users` table. A session cookie keeps login active after refresh.
 
 ## Full verification
 

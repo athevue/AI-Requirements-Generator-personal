@@ -12,15 +12,16 @@ describe('HomePage', () => {
     await fixture.whenStable();
 
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('h1')?.textContent).toContain('AI Requirements Generator');
-    expect(page.querySelector<HTMLImageElement>('header img[alt="Urban Science"]')?.src).toContain(
-      '/usai-logo.svg',
+    expect(page.querySelector('h1')?.textContent).toContain('Create Requirements');
+    expect(page.querySelector('h1')?.closest('section')?.className).toContain('bg-white');
+    expect(page.querySelector('#page-heading')?.parentElement?.textContent?.trim()).toBe(
+      'Create Requirements',
     );
     expect(page.querySelector('textarea#source-text')).not.toBeNull();
     expect(page.querySelector('#results-heading')?.textContent).toContain('Generated requirements');
+    expect(page.querySelector('#results button[title="Export is not available yet"]')).toBeNull();
+    expect(page.textContent).not.toContain('Export to Azure DevOps CSV');
     expect(page.textContent).toContain('No requirements yet');
-    expect(page.querySelector('a[aria-label="Log in"]')?.getAttribute('href')).toBe('/login');
-    expect(page.querySelector('button[aria-label="Open navigation"]')).not.toBeNull();
   });
 
   it('formats generated requirements and removes the empty state', async () => {
@@ -48,31 +49,18 @@ describe('HomePage', () => {
 
       const results = page.querySelector('#results')!;
       expect(fetchMock).toHaveBeenCalledOnce();
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://localhost:3000/summary',
+        expect.objectContaining({ credentials: 'include' }),
+      );
       expect(results.querySelector('h3')?.textContent).toBe('Feature: Room Search');
       expect(results.textContent).toContain('Filter by capacity');
       expect(results.textContent).toContain('Additional context stays visible.');
       expect(results.textContent).not.toContain('No requirements yet');
       expect(results.textContent).not.toContain('Your draft will appear');
+      expect(results.textContent).toContain('Export to Azure DevOps CSV');
     } finally {
       fetchMock.mockRestore();
     }
-  });
-
-  it('opens and closes the sidebar', async () => {
-    const fixture = TestBed.createComponent(HomePage);
-    await fixture.whenStable();
-
-    const page = fixture.nativeElement as HTMLElement;
-    page.querySelector<HTMLButtonElement>('button[aria-label="Open navigation"]')?.click();
-    await fixture.whenStable();
-    expect(page.querySelector('#main-navigation')).not.toBeNull();
-    expect(page.querySelector('#main-navigation img[alt="Urban Science"]')).not.toBeNull();
-    expect(page.querySelector('#main-navigation')?.textContent).toContain(
-      'Explore Other Applications',
-    );
-
-    page.querySelector<HTMLAnchorElement>('a[href="#source"]')?.click();
-    await fixture.whenStable();
-    expect(page.querySelector('#main-navigation')).toBeNull();
   });
 });

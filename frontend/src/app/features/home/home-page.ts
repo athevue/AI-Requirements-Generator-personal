@@ -1,41 +1,35 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { API_URL, AuthService } from '../../core/services/auth.service';
-import { UrbanScienceBrand } from '../../shared/components/urban-science-brand/urban-science-brand';
 import { FileUpload } from './file-upload/file-upload';
 
 // Azure DevOps (Scrum) fields exported alongside each work item
-const METRIC_COLUMNS = ['Priority', 'Effort', 'Business Value', 'Time Criticality', 'Remaining Work'];
+const METRIC_COLUMNS = [
+  'Priority',
+  'Effort',
+  'Business Value',
+  'Time Criticality',
+  'Remaining Work',
+];
 
 @Component({
-  imports: [RouterLink, UrbanScienceBrand, FileUpload],
+  imports: [FileUpload],
   selector: 'app-home-page',
   templateUrl: './home-page.html',
 })
 export class HomePage {
   private readonly auth = inject(AuthService);
-  protected readonly currentUser = this.auth.currentUser;
-
   private readonly router = inject(Router);
 
-  protected async logout(): Promise<void> {
+  private async logout(): Promise<void> {
     await this.auth.logout();
     await this.router.navigateByUrl('/login');
   }
 
-  protected readonly menuOpen = signal(false);
   protected readonly selectedFiles = signal<File[]>([]);
 
   protected onFilesChanged(files: File[]): void {
     this.selectedFiles.set(files);
-  }
-
-  protected openMenu(): void {
-    this.menuOpen.set(true);
-  }
-
-  protected closeMenu(): void {
-    this.menuOpen.set(false);
   }
 
   // Signals for generating requirements
@@ -58,7 +52,13 @@ export class HomePage {
       // Look for a Feature, Backlog Item, or Task label after an optional bullet
       const match = text.match(/^(?:[-*•]\s+)?(Feature|Backlog Item|Task):\s*(.+)$/i);
       if (!match) {
-        rows.push({ type: 'text', label: '', title: '', description: line, metrics: {} as Record<string, string> });
+        rows.push({
+          type: 'text',
+          label: '',
+          title: '',
+          description: line,
+          metrics: {} as Record<string, string>,
+        });
         continue;
       }
 
@@ -72,7 +72,8 @@ export class HomePage {
 
       // Estimates look like "Field: value" anywhere after the summary; strip them from the text
       const metrics: Record<string, string> = {};
-      const metricPattern = /\s*[|;,(]?\s*\b(Priority|Effort|Business Value|Time Criticality|Remaining Work)\s*[:=]\s*(\d+)(?:\s*hours?|\s*h|\s*pts?|\s*points?)?\)?/gi;
+      const metricPattern =
+        /\s*[|;,(]?\s*\b(Priority|Effort|Business Value|Time Criticality|Remaining Work)\s*[:=]\s*(\d+)(?:\s*hours?|\s*h|\s*pts?|\s*points?)?\)?/gi;
       const content = match[2]
         .replace(metricPattern, (_all, name: string, value: string) => {
           const known = metricNames.find((n) => n.toLowerCase() === name.toLowerCase());
@@ -101,7 +102,9 @@ export class HomePage {
   });
 
   protected metricSummary(metrics: Record<string, string>): string {
-    return METRIC_COLUMNS.filter((name) => metrics[name]).map((name) => `${name}: ${metrics[name]}`).join(' · ');
+    return METRIC_COLUMNS.filter((name) => metrics[name])
+      .map((name) => `${name}: ${metrics[name]}`)
+      .join(' · ');
   }
 
   // Export in Azure DevOps import format: hierarchy via Title 1/2/3 columns
@@ -112,7 +115,11 @@ export class HomePage {
       task: { level: 3, workItemType: 'Task' },
     };
     const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
-    const lines = [['Work Item Type', 'Title 1', 'Title 2', 'Title 3', 'Description', ...METRIC_COLUMNS].join(',')];
+    const lines = [
+      ['Work Item Type', 'Title 1', 'Title 2', 'Title 3', 'Description', ...METRIC_COLUMNS].join(
+        ',',
+      ),
+    ];
 
     for (const row of this.requirementRows()) {
       const info = levels[row.type];
@@ -122,8 +129,8 @@ export class HomePage {
       const titles = ['', '', ''];
       titles[info.level - 1] = row.title.trim();
       // Priority is required by Azure DevOps, so default to medium when missing
-      const metrics = METRIC_COLUMNS.map((name) =>
-        row.metrics[name] ?? (name === 'Priority' ? '2' : ''),
+      const metrics = METRIC_COLUMNS.map(
+        (name) => row.metrics[name] ?? (name === 'Priority' ? '2' : ''),
       );
       lines.push(
         [info.workItemType, ...titles, row.description.trim(), ...metrics].map(escape).join(','),

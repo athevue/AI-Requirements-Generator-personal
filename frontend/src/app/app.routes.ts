@@ -3,12 +3,6 @@ import { authGuard, guestGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
-    path: '',
-    title: 'Requirements Generator | Urban Science',
-    canActivate: [authGuard],
-    loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
-  },
-  {
     path: 'login',
     title: 'Log in | Urban Science',
     canActivate: [guestGuard],
@@ -19,6 +13,29 @@ export const routes: Routes = [
     title: 'Sign up | Urban Science',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/signup/signup-page').then((m) => m.SignupPage),
+  },
+  {
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./shared/components/application-shell/application-shell').then(
+        (m) => m.ApplicationShell,
+      ),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Dashboard | Urban Science',
+        loadComponent: () =>
+          import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
+      },
+      {
+        path: 'create',
+        title: 'Create Requirements | Urban Science',
+        loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+      },
+      { path: 'dashboard', redirectTo: '', pathMatch: 'full' },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

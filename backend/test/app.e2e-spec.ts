@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from './../src/app.module.js';
+import { configureApp } from './../src/app.config.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
@@ -16,6 +18,8 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.use(cookieParser());
+    configureApp(app);
     await app.init();
   });
 
@@ -32,6 +36,26 @@ describe('AppController (e2e)', () => {
       .post('/auth/signup')
       .send({ email: 'bad', password: 'Hunter22abc!' })
       .expect(400);
+  });
+
+  it('allows browser preflights from the localhost frontend', async () => {
+    await request(app.getHttpServer())
+      .options('/auth/login')
+      .set('Origin', 'http://localhost:4200')
+      .set('Access-Control-Request-Method', 'POST')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', 'http://localhost:4200')
+      .expect('Access-Control-Allow-Credentials', 'true');
+  });
+
+  it('does not allow browser requests from the old numeric loopback origin', async () => {
+    const response = await request(app.getHttpServer())
+      .options('/auth/login')
+      .set('Origin', 'http://127.0.0.1:4200')
+      .set('Access-Control-Request-Method', 'POST')
+      .expect(204);
+
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   it('/auth/signup (POST) rejects a weak password with 400', () => {

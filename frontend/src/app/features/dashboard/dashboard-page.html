@@ -1,0 +1,67 @@
+<section class="border-b border-line bg-white" aria-labelledby="page-heading">
+  <div class="mx-auto max-w-[1440px] px-5 py-4 sm:px-8">
+    <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">Dashboard</h1>
+  </div>
+</section>
+
+<main class="mx-auto max-w-[1440px] px-5 pb-12 pt-6 sm:px-8">
+  <section aria-labelledby="history-heading" class="rounded-md border border-line bg-white">
+    <div class="flex min-h-[60px] items-center border-b border-line pl-5 sm:pl-6">
+      <h2 id="history-heading" class="flex-1 text-lg font-normal text-ink sm:text-xl">
+        Generation history
+      </h2>
+      <div
+        class="relative ml-4 flex w-[60px] shrink-0 self-stretch items-center justify-center border-l border-line text-accent sm:w-[76px]"
+      >
+        <button
+          type="button"
+          aria-label="About generation history"
+          aria-describedby="history-help"
+          class="peer flex size-9 items-center justify-center rounded"
+        >
+          <span
+            aria-hidden="true"
+            class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+          ></span>
+        </button>
+        <div
+          id="history-help"
+          role="tooltip"
+          class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+        >
+          Saved generations will be listed here.
+        </div>
+      </div>
+    </div>
+    <div class="px-5 py-6 sm:px-6">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[640px] table-fixed border-t-2 border-accent text-left text-sm">
+          <caption class="sr-only">
+            Generation history
+          </caption>
+          <colgroup>
+            <col class="w-[38%]" />
+            <col class="w-[22%]" />
+            <col class="w-[26%]" />
+            <col class="w-[14%]" />
+          </colgroup>
+          <thead class="border-b border-line bg-white text-xs font-normal uppercase text-slate-500">
+            <tr>
+              <th scope="col" class="px-3 py-3 lg:px-6">Title</th>
+              <th scope="col" class="px-3 py-3 lg:px-5">Last updated</th>
+              <th scope="col" class="px-3 py-3 lg:px-5">Source</th>
+              <th scope="col" class="px-3 py-3 text-right lg:px-6">Export</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td colspan="4" class="px-3 py-8 text-slate-500 lg:px-6">
+                No generations to display.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
