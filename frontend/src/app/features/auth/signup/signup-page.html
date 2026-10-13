@@ -1,7 +1,7 @@
 <div class="min-h-screen bg-canvas">
   <header class="bg-frame text-white">
     <div class="relative flex h-[60px] items-center px-5">
-      <a routerLink="/" aria-label="Back to requirements generator" class="text-sm font-semibold">
+      <a routerLink="/" aria-label="Back to dashboard" class="text-sm font-semibold">
         <span aria-hidden="true" class="text-xl">&larr;</span>
         <span class="ml-4 hidden whitespace-nowrap text-xs sm:inline md:text-sm lg:text-base">
           AI Requirements Generator
@@ -42,33 +42,84 @@
           class="mt-2 block w-full rounded-md border border-line px-4 py-3 font-normal"
         />
       </label>
-      @if (form.controls.email.touched && form.controls.email.invalid) {
-        <p class="text-xs text-red-600">Enter a valid email address.</p>
+      @if (form.controls.email.errors?.['taken']; as taken) {
+        <p class="text-xs text-red-600">
+          {{ taken }}. <a routerLink="/login" class="font-semibold text-link">Log in instead?</a>
+        </p>
+      } @else if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="text-xs text-red-600">Enter a valid email address, like name&#64;example.com.</p>
       }
 
-      <label class="text-sm font-semibold text-ink">
-        Username
-        <input
-          type="text"
-          formControlName="username"
-          class="mt-2 block w-full rounded-md border border-line px-4 py-3 font-normal"
-        />
-      </label>
-      @if (form.controls.username.touched && form.controls.username.invalid) {
-        <p class="text-xs text-red-600">3 to 30 letters, numbers, or underscores.</p>
-      }
+      <div>
+        <label for="password" class="text-sm font-semibold text-ink">Password</label>
+        <div class="relative mt-2">
+          <input
+            id="password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            aria-describedby="password-rules"
+            class="block w-full rounded-md border border-line py-3 pr-20 pl-4 font-normal"
+          />
+          <button
+            type="button"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword()"
+            class="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-link"
+          >
+            {{ showPassword() ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+      </div>
 
-      <label class="text-sm font-semibold text-ink">
-        Password
-        <input
-          type="password"
-          formControlName="password"
-          class="mt-2 block w-full rounded-md border border-line px-4 py-3 font-normal"
-        />
-      </label>
-      @if (form.controls.password.touched && form.controls.password.invalid) {
-        <p class="text-xs text-red-600">At least 8 characters.</p>
+      <!-- Checks off each rule as the user types. Missing rules turn red after a submit. -->
+      @if (submitted() && form.controls.password.invalid) {
+        <p class="-mt-2 text-xs text-red-600">Your password is missing the rules marked below.</p>
       }
+      <ul id="password-rules" class="-mt-2 flex flex-col gap-1 text-xs">
+        @for (rule of passwordChecklist(); track rule.label) {
+          <li
+            [class]="rule.met ? 'text-green-700' : submitted() ? 'text-red-600' : 'text-slate-500'"
+          >
+            <span aria-hidden="true">{{ rule.met ? '✓' : '○' }}</span>
+            {{ rule.label }}
+            <span class="sr-only">{{ rule.met ? '(done)' : '(not yet)' }}</span>
+          </li>
+        }
+      </ul>
+
+      <div>
+        <label for="confirm-password" class="text-sm font-semibold text-ink">
+          Confirm password
+        </label>
+        <div class="relative mt-2">
+          <input
+            id="confirm-password"
+            [type]="showConfirm() ? 'text' : 'password'"
+            formControlName="confirmPassword"
+            aria-describedby="password-match"
+            class="block w-full rounded-md border border-line py-3 pr-20 pl-4 font-normal"
+          />
+          <button
+            type="button"
+            (click)="showConfirm.set(!showConfirm())"
+            [attr.aria-label]="showConfirm() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showConfirm()"
+            class="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-link"
+          >
+            {{ showConfirm() ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+      </div>
+      <p id="password-match" aria-live="polite" class="-mt-2 text-xs">
+        @if (passwordsMatch() === true) {
+          <span class="text-green-700">✓ Passwords match</span>
+        } @else if (passwordsMatch() === false) {
+          <span class="text-red-600">Passwords do not match</span>
+        } @else if (form.controls.confirmPassword.touched) {
+          <span class="text-red-600">Confirm your password.</span>
+        }
+      </p>
 
       <button
         type="submit"

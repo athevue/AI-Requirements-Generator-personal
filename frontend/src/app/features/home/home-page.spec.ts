@@ -19,10 +19,8 @@ describe('HomePage', () => {
     );
     expect(page.querySelector('textarea#source-text')).not.toBeNull();
     expect(page.querySelector('#results-heading')?.textContent).toContain('Generated requirements');
-    expect(
-      page.querySelector<HTMLButtonElement>('#results button[title="Export is not available yet"]')
-        ?.disabled,
-    ).toBe(true);
+    expect(page.querySelector('#results button[title="Export is not available yet"]')).toBeNull();
+    expect(page.textContent).not.toContain('Export to Azure DevOps CSV');
     expect(page.textContent).toContain('No requirements yet');
   });
 
@@ -51,11 +49,16 @@ describe('HomePage', () => {
 
       const results = page.querySelector('#results')!;
       expect(fetchMock).toHaveBeenCalledOnce();
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://localhost:3000/summary',
+        expect.objectContaining({ credentials: 'include' }),
+      );
       expect(results.querySelector('h3')?.textContent).toBe('Feature: Room Search');
       expect(results.textContent).toContain('Filter by capacity');
       expect(results.textContent).toContain('Additional context stays visible.');
       expect(results.textContent).not.toContain('No requirements yet');
       expect(results.textContent).not.toContain('Your draft will appear');
+      expect(results.textContent).toContain('Export to Azure DevOps CSV');
     } finally {
       fetchMock.mockRestore();
     }

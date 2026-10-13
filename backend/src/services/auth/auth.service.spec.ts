@@ -5,13 +5,12 @@ import type { UsersRepository } from './users.repository.js';
 
 describe('AuthService', () => {
   // A fake repository so the tests don't need a real database
-  const repo = { findByEmailOrUsername: vi.fn(), create: vi.fn() };
+  const repo = { findByEmail: vi.fn(), create: vi.fn() };
   const service = new AuthService(repo as unknown as UsersRepository);
 
   const savedUser = (passwordHash: string): User => ({
     id: '1',
     email: 'warif@example.com',
-    username: 'warif_h',
     passwordHash,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -20,80 +19,81 @@ describe('AuthService', () => {
   beforeEach(() => vi.resetAllMocks());
 
   it('signup hashes the password and never returns it', async () => {
-    repo.findByEmailOrUsername.mockResolvedValue(undefined);
+    repo.findByEmail.mockResolvedValue(undefined);
     repo.create.mockImplementation((user: { passwordHash: string }) =>
       savedUser(user.passwordHash),
     );
 
     const result = await service.signup({
       email: ' Warif@Example.com ',
-      username: 'Warif_H',
-      password: 'hunter22abc',
+      password: 'Hunter22abc!',
     });
 
     const saved = repo.create.mock.calls[0][0];
     expect(saved.email).toBe('warif@example.com');
-    expect(saved.passwordHash).not.toBe('hunter22abc');
-    expect(await bcrypt.compare('hunter22abc', saved.passwordHash)).toBe(true);
-    expect(result).toEqual({
-      id: '1',
-      email: 'warif@example.com',
-      username: 'warif_h',
-    });
+    expect(saved.passwordHash).not.toBe('Hunter22abc!');
+    expect(await bcrypt.compare('Hunter22abc!', saved.passwordHash)).toBe(true);
+    expect(result).toEqual({ id: '1', email: 'warif@example.com' });
   });
 
   it('signup rejects bad input before touching the database', async () => {
     await expect(
-      service.signup({
-        email: 'not-an-email',
-        username: 'warif_h',
-        password: 'hunter22abc',
-      }),
+      service.signup({ email: 'not-an-email', password: 'Hunter22abc!' }),
     ).rejects.toThrow('Enter a valid email address');
     await expect(
-      service.signup({
-        email: 'a@b.co',
-        username: 'warif_h',
-        password: 'short',
-      }),
+      service.signup({ email: 'a@b.co', password: 'short' }),
     ).rejects.toThrow('at least 8 characters');
-    expect(repo.findByEmailOrUsername).not.toHaveBeenCalled();
+    expect(repo.findByEmail).not.toHaveBeenCalled();
   });
 
-  it('signup rejects an email or username that is taken', async () => {
-    repo.findByEmailOrUsername.mockResolvedValue(savedUser('hash'));
+  it('signup rejects a password missing any rule', async () => {
+    const cases = [
+      ['Hunt2!', 'at least 8 characters'],
+      ['hunter22abc!', 'an uppercase letter'],
+      ['Hunterabc!', 'a number'],
+      ['Hunter22abc', 'a special character'],
+    ];
+    for (const [password, missing] of cases) {
+      await expect(
+        service.signup({ email: 'a@b.co', password }),
+      ).rejects.toThrow(missing);
+    }
+    expect(repo.findByEmail).not.toHaveBeenCalled();
+  });
+
+  it('signup rejects an email that is already registered', async () => {
+    repo.findByEmail.mockResolvedValue(savedUser('hash'));
     await expect(
-      service.signup({
-        email: 'warif@example.com',
-        username: 'warif_h',
-        password: 'hunter22abc',
-      }),
-    ).rejects.toThrow('already exists');
+      service.signup({ email: 'warif@example.com', password: 'Hunter22abc!' }),
+    ).rejects.toMatchObject({
+      response: { field: 'email', message: 'This email is already registered' },
+    });
     expect(repo.create).not.toHaveBeenCalled();
   });
 
   it('login works with the right password', async () => {
-    repo.findByEmailOrUsername.mockResolvedValue(
-      savedUser(await bcrypt.hash('hunter22abc', 10)),
+    repo.findByEmail.mockResolvedValue(
+      savedUser(await bcrypt.hash('Hunter22abc!', 10)),
     );
     const user = await service.login({
-      identifier: 'warif_h',
-      password: 'hunter22abc',
+      email: 'Warif@Example.com',
+      password: 'Hunter22abc!',
     });
-    expect(user.username).toBe('warif_h');
+    expect(repo.findByEmail).toHaveBeenCalledWith('warif@example.com');
+    expect(user).toEqual({ id: '1', email: 'warif@example.com' });
   });
 
   it('login fails the same way for a wrong password or a missing account', async () => {
-    repo.findByEmailOrUsername.mockResolvedValue(
-      savedUser(await bcrypt.hash('hunter22abc', 10)),
+    repo.findByEmail.mockResolvedValue(
+      savedUser(await bcrypt.hash('Hunter22abc!', 10)),
     );
     await expect(
-      service.login({ identifier: 'warif_h', password: 'wrong-pass' }),
-    ).rejects.toThrow('Invalid email/username or password');
+      service.login({ email: 'warif@example.com', password: 'wrong-pass' }),
+    ).rejects.toThrow('Invalid email or password');
 
-    repo.findByEmailOrUsername.mockResolvedValue(undefined);
+    repo.findByEmail.mockResolvedValue(undefined);
     await expect(
-      service.login({ identifier: 'nobody', password: 'hunter22abc' }),
-    ).rejects.toThrow('Invalid email/username or password');
+      service.login({ email: 'nobody@example.com', password: 'Hunter22abc!' }),
+    ).rejects.toThrow('Invalid email or password');
   });
 });

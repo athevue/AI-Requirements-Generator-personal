@@ -1,12 +1,11 @@
 import { pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 // Accounts created through the signup page.
-// Email and username are stored lowercase so uniqueness is case insensitive.
+// Email is stored lowercase so uniqueness is case insensitive.
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: varchar('email', { length: 254 }).notNull().unique(),
-  username: varchar('username', { length: 30 }).notNull().unique(),
-  // Store the bcrypt hash, never the plain password.
+  // DOES NOT store the plain password, only its bcrypt hash
   passwordHash: text('password_hash').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()

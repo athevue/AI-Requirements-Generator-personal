@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.config.js';
@@ -11,11 +12,13 @@ describe('AppController (e2e)', () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/test');
     vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
     vi.stubEnv('GEMINI_MODEL', 'test-model');
+    vi.stubEnv('JWT_SECRET', 'test-jwt-secret');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.use(cookieParser());
     configureApp(app);
     await app.init();
   });
@@ -31,19 +34,43 @@ describe('AppController (e2e)', () => {
   it('/auth/signup (POST) rejects a bad email with 400', () => {
     return request(app.getHttpServer())
       .post('/auth/signup')
-      .send({ email: 'bad', username: 'warif_h', password: 'hunter22abc' })
+      .send({ email: 'bad', password: 'Hunter22abc!' })
       .expect(400);
   });
 
-  it('allows browser preflights from both local frontend origins', async () => {
-    for (const origin of ['http://localhost:4200', 'http://127.0.0.1:4200']) {
-      await request(app.getHttpServer())
-        .options('/auth/login')
-        .set('Origin', origin)
-        .set('Access-Control-Request-Method', 'POST')
-        .expect(204)
-        .expect('Access-Control-Allow-Origin', origin);
-    }
+  it('allows browser preflights from the localhost frontend', async () => {
+    await request(app.getHttpServer())
+      .options('/auth/login')
+      .set('Origin', 'http://localhost:4200')
+      .set('Access-Control-Request-Method', 'POST')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', 'http://localhost:4200')
+      .expect('Access-Control-Allow-Credentials', 'true');
+  });
+
+  it('does not allow browser requests from the old numeric loopback origin', async () => {
+    const response = await request(app.getHttpServer())
+      .options('/auth/login')
+      .set('Origin', 'http://127.0.0.1:4200')
+      .set('Access-Control-Request-Method', 'POST')
+      .expect(204);
+
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('/auth/signup (POST) rejects a weak password with 400', () => {
+    return request(app.getHttpServer())
+      .post('/auth/signup')
+      .send({ email: 'a@b.co', password: 'hunter22abc' })
+      .expect(400);
+  });
+
+  // Without a session cookie the app's endpoints are locked
+  it('/summary (POST) needs a login', () => {
+    return request(app.getHttpServer())
+      .post('/summary')
+      .field('text', 'Build a login page')
+      .expect(401);
   });
 
   afterEach(async () => {

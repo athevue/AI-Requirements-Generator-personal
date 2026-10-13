@@ -34,7 +34,7 @@
 
       @if (currentUser(); as user) {
         <div class="flex items-center gap-3 text-sm">
-          <span class="hidden max-w-32 truncate sm:inline">{{ user.username }}</span>
+          <span class="hidden max-w-32 truncate sm:inline">{{ user.email }}</span>
           <button type="button" class="text-link-soft hover:underline" (click)="logout()">
             Log out
           </button>
@@ -91,17 +91,17 @@
 
       <nav aria-label="Main menu" class="border-t border-white/20 py-4 pl-[64px] pr-5">
         <a
-          routerLink="/dashboard"
+          routerLink="/"
           routerLinkActive="text-white"
+          [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
           class="block py-2 text-sm font-medium text-link-soft hover:underline"
           (click)="closeMenu()"
           >Dashboard</a
         >
         <a
-          routerLink="/"
+          routerLink="/create"
           routerLinkActive="text-white"
-          [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
           class="block py-2 text-sm font-medium text-link-soft hover:underline"
           (click)="closeMenu()"

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { eq, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Database } from '../../database/database.types.js';
 import { users, type NewUser, type User } from '../../database/schema/index.js';
 
@@ -9,15 +9,21 @@ import { users, type NewUser, type User } from '../../database/schema/index.js';
 export class UsersRepository {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
-  // Finds a user whose email OR username matches (used by signup and login)
-  async findByEmailOrUsername(
-    email: string,
-    username: string,
-  ): Promise<User | undefined> {
+  // Finds the user with this email (used by signup and login)
+  async findByEmail(email: string): Promise<User | undefined> {
     const [user] = await this.db
       .select()
       .from(users)
-      .where(or(eq(users.email, email), eq(users.username, username)))
+      .where(eq(users.email, email))
+      .limit(1);
+    return user;
+  }
+
+  async findById(id: string): Promise<User | undefined> {
+    const [user] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.id, id))
       .limit(1);
     return user;
   }

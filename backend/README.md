@@ -8,7 +8,7 @@ This is the NestJS API for the Urban Science AI Requirements Generator. It uses 
 2. Copy `.env.example` to `.env` and set `DATABASE_URL` to the PostgreSQL database for this environment. Keep `.env` out of source control. The database itself must already exist.
 3. Start the API with `npm run start:dev`. It listens at `http://localhost:3000/`. Set `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env` for requirements generation.
 
-The database module validates `DATABASE_URL` during application startup and provides one managed PostgreSQL connection pool through Nest's Drizzle integration. Nest closes the pool on shutdown. The auth feature's `UsersRepository` injects this connection for account queries. The root endpoint does not query the database. The API accepts browser requests from `localhost:4200` and `127.0.0.1:4200`.
+The database module validates `DATABASE_URL` during application startup and provides one managed PostgreSQL connection pool through Nest's Drizzle integration. Nest closes the pool on shutdown. The auth feature's `UsersRepository` injects this connection for account queries. The root endpoint does not query the database. The API accepts browser requests from `localhost:4200`.
 
 ## Schema and migrations
 

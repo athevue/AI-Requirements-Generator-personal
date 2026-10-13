@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
 import { DashboardPage } from '../../../features/dashboard/dashboard-page';
 import { ApplicationShell } from './application-shell';
 
 describe('ApplicationShell', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: 'dashboard', component: DashboardPage }])],
+      providers: [provideRouter([{ path: '', component: DashboardPage }])],
     });
   });
 
@@ -28,15 +31,36 @@ describe('ApplicationShell', () => {
     expect(
       Array.from(menu?.querySelectorAll('nav a') ?? [], (link) => link.textContent?.trim()),
     ).toEqual(['Dashboard', 'Create Requirements']);
-    expect(menu?.querySelector<HTMLAnchorElement>('a[href="/"]')?.textContent).toContain(
+    expect(menu?.querySelector<HTMLAnchorElement>('a[href="/create"]')?.textContent).toContain(
       'Create Requirements',
     );
-    expect(menu?.querySelector<HTMLAnchorElement>('a[href="/dashboard"]')?.textContent).toContain(
+    expect(menu?.querySelector<HTMLAnchorElement>('a[href="/"]')?.textContent).toContain(
       'Dashboard',
     );
 
-    menu?.querySelector<HTMLAnchorElement>('a[href="/dashboard"]')?.click();
+    menu?.querySelector<HTMLAnchorElement>('a[href="/"]')?.click();
     await fixture.whenStable();
     expect(page.querySelector('#main-navigation')).toBeNull();
+  });
+
+  it('shows the signed-in email and returns to login after logout', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.currentUser.set({ id: '1', email: 'omer@example.com' });
+    const logout = vi.spyOn(auth, 'logout').mockResolvedValue();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(ApplicationShell);
+    await fixture.whenStable();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('header')?.textContent).toContain('omer@example.com');
+    const logoutButton = Array.from(page.querySelectorAll<HTMLButtonElement>('header button')).find(
+      (button) => button.textContent?.includes('Log out'),
+    );
+    logoutButton?.click();
+    await fixture.whenStable();
+
+    expect(logout).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith('/login');
   });
 });

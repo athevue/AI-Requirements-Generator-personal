@@ -10,7 +10,7 @@ To start a local development server, run:
 npm start
 ```
 
-Once the server is running, open `http://localhost:4200/`. Start the backend separately with a configured PostgreSQL database and Gemini credentials to use signup, login, and requirements generation. Login state is currently held in browser memory and is cleared on refresh.
+Once the server is running, open `http://localhost:4200/`. Start the backend separately with a configured PostgreSQL database and Gemini credentials to use signup, login, and requirements generation. A session cookie keeps login active after refresh.
 
 ## Code scaffolding
 
