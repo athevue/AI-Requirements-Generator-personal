@@ -19,6 +19,7 @@ export interface AuthBody {
 export interface PublicUser {
   id: string;
   email: string;
+  role: User['role'];
 }
 
 @Injectable()
@@ -85,5 +86,5 @@ function text(value: unknown): string {
 }
 
 function toPublicUser(user: User): PublicUser {
-  return { id: user.id, email: user.email };
+  return { id: user.id, email: user.email, role: user.role };
 }
