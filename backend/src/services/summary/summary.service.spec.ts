@@ -37,7 +37,7 @@ describe('SummaryService OpenRouter', () => {
       'Bearer test-key',
     );
     expect(body()).toMatchObject({
-      models: ['google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash'],
+      models: ['google/gemini-3.5-flash-lite', 'openai/gpt-4o-mini'],
       messages: [
         {
           role: 'system',
