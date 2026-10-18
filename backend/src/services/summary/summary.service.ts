@@ -99,12 +99,15 @@ export class SummaryService {
       }
       const data = (await response.json()) as {
         error?: unknown;
+        model?: unknown;
         choices?: Array<{ message?: { content?: unknown } }>;
       };
       const summary = data.choices?.[0]?.message?.content;
       if (data.error || typeof summary !== 'string' || !summary.trim()) {
         throw new Error('OpenRouter returned no summary');
       }
+      const model = typeof data.model === 'string' ? data.model.trim() : '';
+      this.logger.log(`OpenRouter model used: ${model || 'Unavailable'}`);
       return summary.trim();
     } catch (error: unknown) {
       // Log only our fixed messages, never raw provider responses or documents.
