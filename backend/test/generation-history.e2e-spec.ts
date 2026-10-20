@@ -12,12 +12,7 @@ import { AppModule } from '../src/app.module.js';
 import { SessionService } from '../src/services/auth/session.service.js';
 import { configureApp } from '../src/app.config.js';
 
-const { generateContent } = vi.hoisted(() => ({ generateContent: vi.fn() }));
-vi.mock('@google/genai', () => ({
-  GoogleGenAI: class {
-    models = { generateContent };
-  },
-}));
+const fetchMock = vi.fn();
 
 describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () => {
   let app: INestApplication | undefined;
@@ -62,8 +57,8 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
         'unused',
       ],
     );
-    vi.stubEnv('GEMINI_API_KEY', 'test-key');
-    vi.stubEnv('GEMINI_MODEL', 'test-model');
+    vi.stubEnv('OPENROUTER_API_KEY', 'test-key');
+    vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('JWT_SECRET', 'history-test-secret');
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getDrizzleToken())
@@ -83,12 +78,26 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
     await app?.close();
     await client?.end();
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it('saves generated metadata, reloads it, and isolates user history', async () => {
-    generateContent.mockResolvedValue({
-      text: '{"title":"Room Booking","summary":"- Feature: Search - Find rooms"}',
-    });
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  title: 'Room Booking',
+                  summary: '- Feature: Search - Find rooms',
+                }),
+              },
+            },
+          ],
+        }),
+      ),
+    );
     const result = await request(app!.getHttpServer())
       .post('/summary')
       .set('Cookie', cookie)
@@ -115,8 +124,8 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
       .expect(400);
   });
 
-  it('does not insert a history entry when Gemini fails', async () => {
-    generateContent.mockRejectedValueOnce(new Error('Provider unavailable'));
+  it('does not insert a history entry when OpenRouter fails', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('Provider unavailable'));
     await request(app!.getHttpServer())
       .post('/summary')
       .set('Cookie', otherCookie)

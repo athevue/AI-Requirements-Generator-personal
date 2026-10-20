@@ -6,7 +6,7 @@ This is the NestJS API for the Urban Science AI Requirements Generator. It uses 
 
 1. Install packages with `npm install`.
 2. Copy `.env.example` to `.env` and set `DATABASE_URL` to the PostgreSQL database for this environment. Keep `.env` out of source control. The database itself must already exist.
-3. Start the API with `npm run start:dev`. It listens at `http://localhost:3000/`. Set `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env` for requirements generation.
+3. Start the API with `npm run start:dev`. It listens at `http://localhost:3000/`. Set `OPENROUTER_API_KEY` in `.env` for requirements generation. `OPENROUTER_MODEL` defaults to `google/gemini-3.5-flash-lite`; `OPENROUTER_FALLBACK_MODEL` defaults to `openai/gpt-4o-mini`. OpenRouter tries the fallback when the primary model fails. Requests time out after 60 seconds; failures return 502. Text, TXT, DOCX, and PDF inputs return `{ title, summary, saved }` with save details and require a valid session cookie. PDFs are sent as base64 files; OpenRouter uses native PDF processing when available, otherwise its default parser (additional parsing charges may apply).
 
 The database module validates `DATABASE_URL` during application startup and provides one managed PostgreSQL connection pool through Nest's Drizzle integration. Nest closes the pool on shutdown. The auth feature's `UsersRepository` injects this connection for account queries. The root endpoint does not query the database. The API accepts browser requests from `localhost:4200`.
 
@@ -27,7 +27,7 @@ Run `npm run build`, `npm run lint`, `npm test`, and `npm run test:e2e` for back
 
 ## Dashboard history
 
-Successful `POST /summary` requests return an AI-generated `title`, the existing `summary`, and `saved`. When saving succeeds, `entry` contains `id`, `title`, `sourceName`, and `updatedAt`; when it fails, `saveError` explains that generated requirements should be exported before leaving. Titles are generated in the same Gemini request as the requirements.
+Successful `POST /summary` requests return an AI-generated `title`, the existing `summary`, and `saved`. When saving succeeds, `entry` contains `id`, `title`, `sourceName`, and `updatedAt`; when it fails, `saveError` explains that generated requirements should be exported before leaving. Titles are generated in the same OpenRouter request as the requirements.
 
 `GET /generation-history?page=1` returns only the signed-in user's metadata, newest first, with 25 entries per page and `hasMore`. Apply the additive `dashboard_history` migration explicitly before using this feature. It leaves existing prototype tables untouched. This slice does not persist requirement content or uploaded documents.
 
