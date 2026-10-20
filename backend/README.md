@@ -24,3 +24,11 @@ Run migrations as an explicit deployment step. Do not run them at application st
 ## Checks
 
 Run `npm run build`, `npm run lint`, `npm test`, and `npm run test:e2e` for backend changes. The end-to-end starter test uses a placeholder PostgreSQL URL and does not require a running database because its endpoint makes no query. Tests for future database features should use an isolated PostgreSQL test database.
+
+## Dashboard history
+
+Successful `POST /summary` requests return an AI-generated `title`, the existing `summary`, and `saved`. When saving succeeds, `entry` contains `id`, `title`, `sourceName`, and `updatedAt`; when it fails, `saveError` explains that generated requirements should be exported before leaving. Titles are generated in the same Gemini request as the requirements.
+
+`GET /generation-history?page=1` returns only the signed-in user's metadata, newest first, with 25 entries per page and `hasMore`. Apply the additive `dashboard_history` migration explicitly before using this feature. It leaves existing prototype tables untouched. This slice does not persist requirement content or uploaded documents.
+
+The history persistence API suite requires `TEST_DATABASE_URL` or `DATABASE_URL` pointing to a non-production PostgreSQL database. It creates an isolated schema, applies versioned migrations there, and rolls the transaction back after testing; application data and migration history are not changed.
