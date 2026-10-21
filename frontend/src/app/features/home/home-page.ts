@@ -36,6 +36,7 @@ export class HomePage {
   protected readonly sourceText = signal('');
   protected readonly isGenerating = signal(false);
   protected readonly generatedSummary = signal('');
+  protected readonly saveError = signal('');
   protected readonly generationError = signal('');
 
   // Turn each line of the summary into a row for the results panel
@@ -201,6 +202,7 @@ export class HomePage {
 
     this.isGenerating.set(true);
     this.generatedSummary.set('');
+    this.saveError.set('');
 
     // POSTing a request to the backend via summary endpoint
     try {
@@ -232,6 +234,13 @@ export class HomePage {
       }
 
       this.generatedSummary.set(result.summary);
+      this.saveError.set(
+        result.saved === false
+          ? typeof result.saveError === 'string'
+            ? result.saveError
+            : 'The Dashboard entry could not be saved. Export your requirements before leaving.'
+          : '',
+      );
     } catch (error) {
       this.generationError.set(
         error instanceof Error ? error.message : 'Unable to connect to the backend.',

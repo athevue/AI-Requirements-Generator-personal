@@ -1,0 +1,25 @@
+import { index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { users } from './users.js';
+
+// Dashboard metadata only; existing prototype generation tables are untouched.
+export const generationHistory = pgTable(
+  'generation_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 160 }).notNull(),
+    sourceName: varchar('source_name', { length: 255 }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('generation_history_user_updated_id_idx').on(
+      table.userId,
+      table.updatedAt,
+      table.id,
+    ),
+  ],
+);

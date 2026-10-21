@@ -31,9 +31,11 @@ describe('HomePage', () => {
       '  - Task: Empty state - Explain when no rooms match',
       'Additional context stays visible.',
     ].join('\n');
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ summary }), { status: 200 }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ title: 'Room booking draft', summary, saved: true }), {
+        status: 200,
+      }),
+    );
     try {
       const fixture = TestBed.createComponent(HomePage);
       await fixture.whenStable();
@@ -59,6 +61,8 @@ describe('HomePage', () => {
       expect(results.textContent).not.toContain('No requirements yet');
       expect(results.textContent).not.toContain('Your draft will appear');
       expect(results.textContent).toContain('Export to Azure DevOps CSV');
+      expect(results.textContent).not.toContain('Room booking draft');
+      expect(results.textContent).not.toContain('Title and time saved to Dashboard.');
     } finally {
       fetchMock.mockRestore();
     }

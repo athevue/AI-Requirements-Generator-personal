@@ -3,6 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 const sessionUrl = 'http://localhost:3000/auth/me';
 
 async function mockSignedIn(page: Page): Promise<void> {
+  await page.route('http://localhost:3000/generation-history?*', (route) =>
+    route.fulfill({ json: { items: [], page: 1, hasMore: false } }),
+  );
   await page.route(sessionUrl, (route) =>
     route.fulfill({ json: { user: { id: '1', email: 'warif@example.com' } } }),
   );
@@ -37,6 +40,113 @@ test('application starts without browser errors', async ({ page }) => {
     .click();
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toHaveCount(0);
   expect(pageErrors).toEqual([]);
+});
+
+test('successful generation appears in Dashboard history after refresh', async ({
+  page,
+}, testInfo) => {
+  await mockSignedIn(page);
+  const entry = {
+    id: 'generation-1',
+    title: 'Room Booking',
+    sourceName: 'Description',
+    updatedAt: '2026-10-17T18:30:00Z',
+  };
+  let saved = false;
+  let historyFails = false;
+  let hasMore = false;
+  await page.route('http://localhost:3000/summary', (route) => {
+    saved = true;
+    return route.fulfill({
+      json: {
+        title: entry.title,
+        summary: '- Feature: Room search - Find available rooms | Priority: 2',
+        saved: true,
+        entry,
+      },
+    });
+  });
+  await page.route('http://localhost:3000/generation-history?*', (route) =>
+    historyFails
+      ? route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+      : route.fulfill({ json: { items: saved ? [entry] : [], page: 1, hasMore } }),
+  );
+  await page.goto('/create');
+  await page.getByLabel('Project description').fill('Build a room booking app');
+  await page.getByRole('button', { name: 'Generate requirements' }).click();
+  await expect(page.getByRole('heading', { name: 'Feature: Room search' })).toBeVisible();
+  await expect(page.locator('#results').getByText(entry.title, { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Title and time saved to Dashboard.')).toHaveCount(0);
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export to Azure DevOps CSV' }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe('room-search-requirements.csv');
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Dashboard' })
+    .click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('cell', { name: 'Room Booking', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('cell', { name: 'Room Booking', exact: true })).toBeVisible();
+  await expect(page.locator('time')).toHaveAttribute('datetime', entry.updatedAt);
+  await expect(page.getByRole('cell', { name: 'Text description', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath('dashboard-desktop.png'), fullPage: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.screenshot({ path: testInfo.outputPath('dashboard-mobile.png'), fullPage: true });
+  hasMore = true;
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+  for (const [name, width, height] of [
+    ['desktop', 1280, 720],
+    ['mobile', 375, 812],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({
+      path: testInfo.outputPath(`dashboard-pagination-${name}.png`),
+      fullPage: true,
+    });
+  }
+  historyFails = true;
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Unable to load generation history');
+  for (const [name, width, height] of [
+    ['desktop', 1280, 720],
+    ['mobile', 375, 812],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({
+      path: testInfo.outputPath(`dashboard-error-${name}.png`),
+      fullPage: true,
+    });
+  }
+  historyFails = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('cell', { name: 'Room Booking', exact: true })).toBeVisible();
+});
+
+test('save failure keeps requirements exportable and explains missing Dashboard entry', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await page.route('http://localhost:3000/summary', (route) =>
+    route.fulfill({
+      json: {
+        title: 'Room Booking',
+        summary: '- Feature: Room search - Find rooms',
+        saved: false,
+        saveError:
+          'Requirements were generated, but the Dashboard entry could not be saved. Export your requirements before leaving this page.',
+      },
+    }),
+  );
+  await page.goto('/create');
+  await page.getByLabel('Project description').fill('Build a room booking app');
+  await page.getByRole('button', { name: 'Generate requirements' }).click();
+  await expect(page.getByRole('alert')).toContainText('Dashboard entry could not be saved');
+  await expect(page.getByRole('button', { name: 'Export to Azure DevOps CSV' })).toBeVisible();
 });
 
 test('header and navigation fit a narrow viewport', async ({ page }) => {
@@ -133,14 +243,17 @@ test('Dashboard is the signed-in start page and the sidebar opens Create Require
   await expect(page.getByRole('heading', { name: 'Create Requirements' })).toBeVisible();
 });
 
-test('long generated requirements scroll within the results card', async ({ page }) => {
+test('generated requirements fill the results card and keep Export right-aligned', async ({
+  page,
+}, testInfo) => {
   await mockSignedIn(page);
+  await page.setViewportSize({ width: 1224, height: 604 });
   const summary = Array.from(
     { length: 50 },
     (_, index) => `- Feature: Item ${index + 1} - A requirement with enough detail to read`,
   ).join('\n');
   await page.route('http://localhost:3000/summary', (route) =>
-    route.fulfill({ json: { summary } }),
+    route.fulfill({ json: { title: 'Room Booking Requirements', summary, saved: true } }),
   );
   await page.goto('/create');
   await page.getByLabel('Project description').fill('Build a booking app');
@@ -154,5 +267,25 @@ test('long generated requirements scroll within the results card', async ({ page
   await content.focus();
   await content.press('End');
   await expect(content.getByText('Feature: Item 50')).toBeInViewport();
-  await expect(page.locator('#results').getByRole('button', { name: /Export/ })).toBeVisible();
+  const exportButton = page.locator('#results').getByRole('button', { name: /Export/ });
+  await expect(exportButton).toBeVisible();
+  for (const [name, width, height] of [
+    ['desktop', 1224, 604],
+    ['mobile', 375, 812],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const contentBox = (await content.boundingBox())!;
+    const buttonBox = (await exportButton.boundingBox())!;
+    // The scroll area should stop one standard gap above the export footer.
+    const footerBox = await exportButton.evaluate((button) => {
+      const bounds = button.parentElement!.getBoundingClientRect();
+      return { x: bounds.x, y: bounds.y, width: bounds.width };
+    });
+    expect(Math.abs(footerBox.x + footerBox.width - buttonBox.x - buttonBox.width)).toBeLessThan(2);
+    expect(footerBox.y - contentBox.y - contentBox.height).toBeGreaterThanOrEqual(19);
+    expect(footerBox.y - contentBox.y - contentBox.height).toBeLessThanOrEqual(21);
+    expect((await page.locator('#results').boundingBox())!.height).toBeLessThan(900);
+    await exportButton.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`results-${name}.png`), fullPage: true });
+  }
 });
