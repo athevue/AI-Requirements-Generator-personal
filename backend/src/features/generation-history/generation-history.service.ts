@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { GenerationHistoryRepository } from './generation-history.repository.js';
@@ -10,12 +11,13 @@ export class GenerationHistoryService {
   private readonly logger = new Logger(GenerationHistoryService.name);
   constructor(private readonly repository: GenerationHistoryRepository) {}
 
-  async record(userId: string, title: string, sourceName: string) {
+  async record(userId: string, title: string, sourceName: string, summary: string) {
     try {
       const entry = await this.repository.create(
         userId,
         title,
         sourceName.slice(0, 255),
+        summary,
       );
       return { saved: true as const, entry };
     } catch {
@@ -41,6 +43,17 @@ export class GenerationHistoryService {
       throw new ServiceUnavailableException(
         'Unable to load generation history. Please try again.',
       );
+    }
+  }
+
+  async get(userId: string, id: string) {
+    try {
+      const entry = await this.repository.get(userId, id);
+      if (!entry) throw new NotFoundException('Generation not found');
+      return { summary: entry.summary };
+    } catch (error: unknown) {
+      if (error instanceof NotFoundException) throw error;
+      throw new ServiceUnavailableException('Unable to load this generation. Please try again.');
     }
   }
 }

@@ -2,6 +2,8 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Query,
   Req,
 } from '@nestjs/common';
@@ -22,5 +24,10 @@ export class GenerationHistoryController {
       throw new BadRequestException('page must be between 1 and 10000');
     }
     return this.history.list(request.userId, Number(page));
+  }
+
+  @Get(':id')
+  get(@Req() request: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.history.get(request.userId, id);
   }
 }

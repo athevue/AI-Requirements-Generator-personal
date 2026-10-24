@@ -6,7 +6,12 @@ export interface HistoryEntry {
   id: string;
   title: string;
   sourceName: string;
+  hasSummary: boolean;
   updatedAt: string;
+}
+
+export interface HistoryDetail {
+  summary: string | null;
 }
 
 export interface HistoryPage {
@@ -22,6 +27,13 @@ export class GenerationHistoryApi {
   list(page: number) {
     return this.http.get<HistoryPage>(`${API_URL}/generation-history`, {
       params: { page },
+      withCredentials: true,
+      timeout: 15000,
+    });
+  }
+
+  get(id: string) {
+    return this.http.get<HistoryDetail>(`${API_URL}/generation-history/${id}`, {
       withCredentials: true,
       timeout: 15000,
     });
