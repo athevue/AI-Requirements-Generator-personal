@@ -45,7 +45,7 @@ describe('ApplicationShell', () => {
 
   it('shows the signed-in email and returns to login after logout', async () => {
     const auth = TestBed.inject(AuthService);
-    auth.currentUser.set({ id: '1', email: 'omer@example.com' });
+    auth.currentUser.set({ id: '1', email: 'omer@example.com', role: 'user' });
     const logout = vi.spyOn(auth, 'logout').mockResolvedValue();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
