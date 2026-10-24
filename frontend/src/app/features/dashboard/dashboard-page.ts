@@ -6,7 +6,7 @@ import { GenerationHistoryApi, HistoryEntry } from '../../core/services/generati
 import {
   buildRequirementsCsv,
   downloadRequirementsCsv,
-} from '../home/requirements-export';
+} from '../requirements-export/requirements-export';
 
 @Component({
   imports: [DatePipe],

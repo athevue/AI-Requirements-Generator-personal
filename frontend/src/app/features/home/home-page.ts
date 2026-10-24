@@ -7,7 +7,7 @@ import {
   downloadRequirementsCsv,
   METRIC_COLUMNS,
   parseRequirementRows,
-} from './requirements-export';
+} from '../requirements-export/requirements-export';
 
 @Component({
   imports: [FileUpload],
