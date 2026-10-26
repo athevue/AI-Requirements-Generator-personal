@@ -7,6 +7,127 @@ describe('HomePage', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
   });
 
+  it('warns on refresh only when the page contains work', () => {
+    const page = TestBed.createComponent(HomePage).componentInstance;
+    const warningShown = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      page['warnBeforeUnload'](event as BeforeUnloadEvent);
+      return event.defaultPrevented;
+    };
+    expect(warningShown()).toBe(false);
+    page['sourceText'].set('Build a booking app');
+    expect(warningShown()).toBe(true);
+    page['sourceText'].set('');
+    page['generatedSummary'].set('Feature: Booking - Reserve rooms');
+    expect(warningShown()).toBe(true);
+  });
+
+  it('displays generated estimates on entering edit mode and restores them on undo', async () => {
+    const fixture = TestBed.createComponent(HomePage);
+    const page = fixture.componentInstance;
+    page['generatedSummary'].set(
+      'Feature: Search - Find rooms | Priority: 2 | Effort: 8 | Business Value: 75 | Time Criticality: 50',
+    );
+    await fixture.whenStable();
+    page['startEditing']();
+    await fixture.whenStable();
+
+    for (const [name, value] of Object.entries({
+      Priority: '2', Effort: '8', 'Business Value': '75', 'Time Criticality': '50',
+    })) {
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        `[id="edit-0-${name}"]`,
+      )!;
+      expect(select.value, name).toBe(value);
+      select.value = '3';
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      page['undoEdit']();
+      await fixture.whenStable();
+      expect(select.value, name).toBe(value);
+    }
+  });
+
+  it('keeps absent estimates unset and displays zero and custom generated estimates', async () => {
+    const fixture = TestBed.createComponent(HomePage);
+    const page = fixture.componentInstance;
+    page['generatedSummary'].set([
+      'Feature: Search - Find rooms | Effort: 34',
+      'Task: Build search - Implement search | Remaining Work: 0',
+    ].join('\n'));
+    page['startEditing']();
+    await fixture.whenStable();
+    const control = (id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(`[id="${id}"]`)!;
+    expect(control('edit-0-Effort').value).toBe('34');
+    expect(control('edit-1-Remaining Work').value).toBe('0');
+    const priority = control('edit-0-Priority');
+    expect(priority.value).toBe('');
+    priority.value = '1';
+    priority.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    page['undoEdit']();
+    await fixture.whenStable();
+    expect(priority.value).toBe('');
+    expect(priority.selectedOptions[0]?.textContent).toBe('Not set');
+  });
+
+  it('undoes edits, estimates, additions, and deletions in reverse order', () => {
+    const page = TestBed.createComponent(HomePage).componentInstance;
+    page['generatedSummary'].set('Task: Original - Description');
+    page['startEditing']();
+    expect(page['canUndo']()).toBe(false);
+    page['updateDraft'](0, 'title', 'Updated');
+    page['updateMetric'](0, 'Priority', '1');
+    page['addRequirement']();
+    page['deleteRequirement'](0);
+    page['undoEdit']();
+    expect(page['draftRows']()).toHaveLength(2);
+    expect(page['draftRows']()![0].metrics['Priority']).toBe('1');
+    page['undoEdit']();
+    expect(page['draftRows']()).toHaveLength(1);
+    page['undoEdit']();
+    expect(page['draftRows']()![0].metrics).toEqual({});
+    page['undoEdit']();
+    expect(page['draftRows']()![0].title).toBe('Original');
+    expect(page['canUndo']()).toBe(false);
+    page['updateDraft'](0, 'title', 'Saved');
+    page['saveEdits']();
+    page['startEditing']();
+    expect(page['canUndo']()).toBe(false);
+    expect(page['draftRows']()![0].title).toBe('Saved');
+  });
+
+  it('only asks to discard when the draft differs from the saved requirements', () => {
+    const page = TestBed.createComponent(HomePage).componentInstance;
+    const dialog = document.createElement('dialog');
+    const showModal = vi.fn();
+    dialog.showModal = showModal;
+    page['generatedSummary'].set('Task: Original - Description');
+    page['startEditing']();
+    page['cancelEditing'](dialog);
+    expect(showModal).not.toHaveBeenCalled();
+    expect(page['draftRows']()).toBeNull();
+
+    page['startEditing']();
+    page['updateDraft'](0, 'title', 'Changed');
+    page['cancelEditing'](dialog);
+    expect(showModal).toHaveBeenCalledOnce();
+    expect(page['draftRows']()![0].title).toBe('Changed');
+    page['undoEdit']();
+    page['cancelEditing'](dialog);
+    expect(showModal).toHaveBeenCalledOnce();
+    expect(page['draftRows']()).toBeNull();
+
+    page['startEditing']();
+    page['deleteRequirement'](0);
+    page['cancelEditing'](dialog);
+    expect(showModal).toHaveBeenCalledTimes(2);
+    page['discardEdits']();
+    expect(page['draftRows']()).toBeNull();
+    expect(page['requirementRows']()[0].title).toBe('Original');
+  });
+
   it('shows the input and empty results areas', async () => {
     const fixture = TestBed.createComponent(HomePage);
     await fixture.whenStable();
@@ -31,9 +152,11 @@ describe('HomePage', () => {
       '  - Task: Empty state - Explain when no rooms match',
       'Additional context stays visible.',
     ].join('\n');
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ summary }), { status: 200 }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ title: 'Room booking draft', summary, saved: true }), {
+        status: 200,
+      }),
+    );
     try {
       const fixture = TestBed.createComponent(HomePage);
       await fixture.whenStable();
@@ -59,6 +182,8 @@ describe('HomePage', () => {
       expect(results.textContent).not.toContain('No requirements yet');
       expect(results.textContent).not.toContain('Your draft will appear');
       expect(results.textContent).toContain('Export to Azure DevOps CSV');
+      expect(results.textContent).not.toContain('Room booking draft');
+      expect(results.textContent).not.toContain('Title and time saved to Dashboard.');
     } finally {
       fetchMock.mockRestore();
     }

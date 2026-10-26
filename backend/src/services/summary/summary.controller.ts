@@ -1,30 +1,36 @@
 import mammoth from 'mammoth';
+import { PDFParse } from 'pdf-parse';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   BadRequestException,
   Body,
   Controller,
   Post,
+  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { SummaryService } from './summary.service.js';
+import type { AuthedRequest } from '../auth/auth.guard.js';
 
 @Controller('summary') // Creating summary endpoint URL path
 export class SummaryController {
   constructor(private readonly summaryService: SummaryService) {}
 
   @Post()
-  @UseInterceptors( // Accepts one file up to 10 MB and one text field
+  @UseInterceptors(
+    // Accepts one file up to 10 MB and one text field
     FileInterceptor('file', {
       limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1 },
     }),
   )
   async summarize(
+    @Req() request: AuthedRequest,
     @Body('text') text: unknown,
     @UploadedFile() file?: { originalname: string; buffer: Buffer },
   ) {
-    if (file) { // Use one input source per request
+    if (file) {
+      // Use one input source per request
       if (text !== undefined && text !== '') {
         throw new BadRequestException('Submit either text or a file, not both');
       }
@@ -36,15 +42,30 @@ export class SummaryController {
         if (file.buffer.subarray(0, 5).toString() !== '%PDF-') {
           throw new BadRequestException('The file is not a valid PDF');
         }
-        // Send the PDF bytes to the service for Gemini to process
-        return { summary: await this.summaryService.summarizePdf(file.buffer) };
-      }
-      if (name.endsWith('.docx')) {
+        const parser = new PDFParse({ data: file.buffer });
+        try {
+          const result = await parser.getText({ pageJoiner: '' });
+          text = result.text;
+        } catch {
+          throw new BadRequestException(
+            'The PDF could not be read. It may be damaged or password-protected.',
+          );
+        } finally {
+          await parser.destroy();
+        }
+        if (typeof text !== 'string' || !text.trim()) {
+          throw new BadRequestException(
+            'The PDF contains no extractable text. Scanned PDFs need OCR; upload a text-based PDF, DOCX, or TXT file.',
+          );
+        }
+      } else if (name.endsWith('.docx')) {
         try {
           const result = await mammoth.extractRawText({ buffer: file.buffer });
           text = result.value;
         } catch {
-          throw new BadRequestException('The file is not a valid readable DOCX');
+          throw new BadRequestException(
+            'The file is not a valid readable DOCX',
+          );
         }
       } else if (name.endsWith('.txt')) {
         // Decode TXT files so they can follow the same path as typed text
@@ -54,7 +75,9 @@ export class SummaryController {
           throw new BadRequestException('TXT files must use UTF-8 encoding');
         }
       } else {
-        throw new BadRequestException('Only TXT, PDF, and DOCX files are supported');
+        throw new BadRequestException(
+          'Only TXT, PDF, and DOCX files are supported',
+        );
       }
     }
     if (typeof text !== 'string' || !text.trim()) {
@@ -66,8 +89,10 @@ export class SummaryController {
     }
 
     // Returning generated summary as JSON for the frontend to fetch
-    const summary = await this.summaryService.summarize(text.trim());
-
-    return { summary };
+    return this.summaryService.summarize(
+      text.trim(),
+      request.userId,
+      file?.originalname,
+    );
   }
 }
