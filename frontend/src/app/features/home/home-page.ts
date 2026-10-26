@@ -2,11 +2,11 @@ import { Component, computed, HostListener, inject, signal } from '@angular/core
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { API_URL, AuthService } from '../../core/services/auth.service';
+import { RequirementsContent } from '../../shared/components/requirements-content/requirements-content';
 import { FileUpload } from './file-upload/file-upload';
 import {
   buildRequirementsCsv,
   downloadRequirementsCsv,
-  METRIC_COLUMNS,
   parseRequirementRows,
 } from '../requirements-export/requirements-export';
 
@@ -20,7 +20,8 @@ interface RequirementRow {
 }
 
 @Component({
-  imports: [FileUpload, FormsModule],
+  host: { class: 'flex min-h-0 min-w-0 flex-1 flex-col' },
+  imports: [FileUpload, FormsModule, RequirementsContent],
   selector: 'app-home-page',
   templateUrl: './home-page.html',
 })
@@ -32,6 +33,8 @@ export class HomePage {
     await this.auth.logout();
     await this.router.navigateByUrl('/login');
   }
+
+  private savedDraft?: { id: string; source: string | File };
 
   protected readonly selectedFiles = signal<File[]>([]);
 
@@ -268,12 +271,6 @@ export class HomePage {
     this.editStatus.set('Changes saved. CSV exports include your edits.');
   }
 
-  protected metricSummary(metrics: Record<string, string>): string {
-    return METRIC_COLUMNS.filter((name) => metrics[name])
-      .map((name) => `${name}: ${metrics[name]}`)
-      .join(' · ');
-  }
-
   // Export in Azure DevOps import format: hierarchy via Title 1/2/3 columns
   protected exportCsv(): void {
     const file = buildRequirementsCsv(this.requirementRows());
@@ -313,7 +310,11 @@ export class HomePage {
       return;
     }
 
+    const source = files[0] ?? text;
+    // A changed source or a fresh page starts a new draft.
+    if (this.savedDraft?.source !== source) this.savedDraft = undefined;
     const body = new FormData();
+    if (this.savedDraft) body.append('generationId', this.savedDraft.id);
 
     if (files.length === 1) {
       body.append('file', files[0]);
@@ -322,10 +323,6 @@ export class HomePage {
     }
 
     this.isGenerating.set(true);
-    this.savedRows.set(null);
-    this.editStatus.set('');
-    this.generatedSummary.set('');
-    this.saveError.set('');
 
     // POSTing a request to the backend via summary endpoint
     try {
@@ -356,7 +353,12 @@ export class HomePage {
         throw new Error('The backend returned an unexpected response.');
       }
 
+      this.savedRows.set(null);
+      this.editStatus.set('');
       this.generatedSummary.set(result.summary);
+      if (result.saved === true && typeof result.entry?.id === 'string') {
+        this.savedDraft = { id: result.entry.id, source };
+      }
       this.saveError.set(
         result.saved === false
           ? typeof result.saveError === 'string'

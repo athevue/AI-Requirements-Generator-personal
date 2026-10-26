@@ -10,7 +10,7 @@ export interface HistoryEntry {
   updatedAt: string;
 }
 
-export interface HistoryDetail {
+export interface HistoryDetail extends Omit<HistoryEntry, 'hasSummary'> {
   summary: string | null;
 }
 
@@ -24,16 +24,16 @@ export interface HistoryPage {
 export class GenerationHistoryApi {
   private readonly http = inject(HttpClient);
 
-  list(page: number) {
-    return this.http.get<HistoryPage>(`${API_URL}/generation-history`, {
-      params: { page },
+  get(id: string) {
+    return this.http.get<HistoryDetail>(`${API_URL}/generation-history/${encodeURIComponent(id)}`, {
       withCredentials: true,
       timeout: 15000,
     });
   }
 
-  get(id: string) {
-    return this.http.get<HistoryDetail>(`${API_URL}/generation-history/${id}`, {
+  list(page: number) {
+    return this.http.get<HistoryPage>(`${API_URL}/generation-history`, {
+      params: { page },
       withCredentials: true,
       timeout: 15000,
     });

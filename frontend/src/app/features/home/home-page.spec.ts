@@ -26,7 +26,9 @@ describe('HomePage', () => {
     page['saveEdits']();
     expect(page['draftRows']()).toBeNull();
     expect(page['requirementRows']()[1]).toMatchObject({
-      type: 'task', title: 'Approve booking', description: 'Approve room reservations.',
+      type: 'task',
+      title: 'Approve booking',
+      description: 'Approve room reservations.',
     });
   });
 
@@ -56,7 +58,10 @@ describe('HomePage', () => {
     await fixture.whenStable();
 
     for (const [name, value] of Object.entries({
-      Priority: '2', Effort: '8', 'Business Value': '75', 'Time Criticality': '50',
+      Priority: '2',
+      Effort: '8',
+      'Business Value': '75',
+      'Time Criticality': '50',
     })) {
       const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
         `[id="edit-0-${name}"]`,
@@ -74,10 +79,12 @@ describe('HomePage', () => {
   it('keeps absent estimates unset and displays zero and custom generated estimates', async () => {
     const fixture = TestBed.createComponent(HomePage);
     const page = fixture.componentInstance;
-    page['generatedSummary'].set([
-      'Feature: Search - Find rooms | Effort: 34',
-      'Task: Build search - Implement search | Remaining Work: 0',
-    ].join('\n'));
+    page['generatedSummary'].set(
+      [
+        'Feature: Search - Find rooms | Effort: 34',
+        'Task: Build search - Implement search | Remaining Work: 0',
+      ].join('\n'),
+    );
     page['startEditing']();
     await fixture.whenStable();
     const control = (id: string) =>
@@ -164,7 +171,7 @@ describe('HomePage', () => {
     expect(page.querySelector('textarea#source-text')).not.toBeNull();
     expect(page.querySelector('#results-heading')?.textContent).toContain('Generated requirements');
     expect(page.querySelector('#results button[title="Export is not available yet"]')).toBeNull();
-    expect(page.textContent).not.toContain('Export to Azure DevOps CSV');
+    expect(page.textContent).not.toContain('Export');
     expect(page.textContent).toContain('No requirements yet');
   });
 
@@ -204,9 +211,133 @@ describe('HomePage', () => {
       expect(results.textContent).toContain('Additional context stays visible.');
       expect(results.textContent).not.toContain('No requirements yet');
       expect(results.textContent).not.toContain('Your draft will appear');
-      expect(results.textContent).toContain('Export to Azure DevOps CSV');
+      expect(results.textContent).toContain('Export');
       expect(results.textContent).not.toContain('Room booking draft');
       expect(results.textContent).not.toContain('Title and time saved to Dashboard.');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+  it('reuses the saved ID, preserves it after failures, and resets for a changed source', async () => {
+    const reply = (saved: boolean, summary = '- Feature: Booking - Find rooms') =>
+      new Response(
+        JSON.stringify({
+          summary,
+          saved,
+          entry: saved ? { id: 'existing-id' } : undefined,
+          saveError: 'Saving failed',
+        }),
+      );
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(reply(true))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Provider failed' }), { status: 502 }),
+      )
+      .mockResolvedValueOnce(reply(false))
+      .mockResolvedValueOnce(reply(true))
+      .mockResolvedValueOnce(reply(true));
+    try {
+      const fixture = TestBed.createComponent(HomePage);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      const input = page.querySelector<HTMLTextAreaElement>('#source-text')!;
+      const generate = Array.from(page.querySelectorAll<HTMLButtonElement>('#source button')).find(
+        (button) => button.textContent?.includes('Generate requirements'),
+      )!;
+      const setText = (text: string) => {
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+      };
+      const submit = async () => {
+        generate.click();
+        await fixture.whenStable();
+      };
+      setText('Build a booking app');
+      await submit();
+      expect((fetchMock.mock.calls[0][1]?.body as FormData).get('generationId')).toBeNull();
+      await submit();
+      expect(page.textContent).toContain('Provider failed');
+      expect(page.querySelector('#results')?.textContent).toContain('Feature: Booking');
+      await submit();
+      expect(page.textContent).toContain('Saving failed');
+      await submit();
+      for (const call of fetchMock.mock.calls.slice(1, 4)) {
+        expect((call[1]?.body as FormData).get('generationId')).toBe('existing-id');
+      }
+      setText('Build a different app');
+      await submit();
+      expect((fetchMock.mock.calls[4][1]?.body as FormData).get('generationId')).toBeNull();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('starts a new draft after leaving Create Requirements', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({ summary: 'Requirements', saved: true, entry: { id: 'existing-id' } }),
+          ),
+      );
+    try {
+      for (let i = 0; i < 2; i++) {
+        const fixture = TestBed.createComponent(HomePage);
+        await fixture.whenStable();
+        const page = fixture.nativeElement as HTMLElement;
+        const input = page.querySelector<HTMLTextAreaElement>('#source-text')!;
+        input.value = 'The same source';
+        input.dispatchEvent(new Event('input'));
+        Array.from(page.querySelectorAll<HTMLButtonElement>('#source button'))
+          .find((button) => button.textContent?.includes('Generate requirements'))!
+          .click();
+        await fixture.whenStable();
+        fixture.destroy();
+      }
+      for (const call of fetchMock.mock.calls)
+        expect((call[1]?.body as FormData).get('generationId')).toBeNull();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+  it('reuses a selected file draft and starts a new entry when the file is replaced', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({ summary: 'Requirements', saved: true, entry: { id: 'existing-id' } }),
+          ),
+      );
+    try {
+      const fixture = TestBed.createComponent(HomePage);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      const fileInput = page.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const choose = (file: File) => {
+        Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
+        fileInput.dispatchEvent(new Event('change'));
+      };
+      const submit = async () => {
+        Array.from(page.querySelectorAll<HTMLButtonElement>('#source button'))
+          .find((button) => button.textContent?.includes('Generate requirements'))!
+          .click();
+        await fixture.whenStable();
+      };
+      choose(new File(['First source'], 'source.txt', { type: 'text/plain' }));
+      await fixture.whenStable();
+      await submit();
+      await submit();
+      expect((fetchMock.mock.calls[1][1]?.body as FormData).get('generationId')).toBe(
+        'existing-id',
+      );
+      page.querySelector<HTMLButtonElement>('button[aria-label="Remove source.txt"]')!.click();
+      choose(new File(['Replacement source'], 'source.txt', { type: 'text/plain' }));
+      await fixture.whenStable();
+      await submit();
+      expect((fetchMock.mock.calls[2][1]?.body as FormData).get('generationId')).toBeNull();
     } finally {
       fetchMock.mockRestore();
     }

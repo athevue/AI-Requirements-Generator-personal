@@ -45,11 +45,21 @@ export class SummaryService {
     ];
   }
 
-  summarize(text: string, userId: string, sourceName = 'Text description') {
-    return this.generateAndSave(text, userId, sourceName);
+  summarize(
+    text: string,
+    userId: string,
+    sourceName = 'Text description',
+    generationId?: string,
+  ) {
+    return this.generateAndSave(text, userId, sourceName, generationId);
   }
 
-  summarizePdf(buffer: Buffer, userId: string, sourceName: string) {
+  summarizePdf(
+    buffer: Buffer,
+    userId: string,
+    sourceName: string,
+    generationId?: string,
+  ) {
     return this.generateAndSave(
       [
         { type: 'text', text: 'Summarize the attached document.' },
@@ -63,19 +73,23 @@ export class SummaryService {
       ],
       userId,
       sourceName,
+      generationId,
     );
   }
   private async generateAndSave(
     content: SummaryContent,
     userId: string,
     sourceName: string,
+    generationId?: string,
   ) {
+    if (generationId) await this.history.requireOwned(userId, generationId);
     const generated = await this.generate(content);
     const save = await this.history.record(
       userId,
       generated.title,
       sourceName,
       generated.summary,
+      generationId,
     );
     return { ...generated, ...save };
   }

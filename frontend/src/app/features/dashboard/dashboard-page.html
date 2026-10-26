@@ -1,12 +1,15 @@
-<section class="border-b border-line bg-white" aria-labelledby="page-heading">
-  <div class="mx-auto max-w-[1440px] px-5 py-4 sm:px-8">
+<section class="shrink-0 border-b border-line bg-white" aria-labelledby="page-heading">
+  <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-4">
     <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">Dashboard</h1>
   </div>
 </section>
 
-<main class="mx-auto max-w-[1440px] px-5 pb-12 pt-6 sm:px-8">
-  <section aria-labelledby="history-heading" class="rounded-md border border-line bg-white">
-    <div class="flex min-h-[60px] items-center border-b border-line pl-5 sm:pl-6">
+<main class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4">
+  <section
+    aria-labelledby="history-heading"
+    class="flex min-h-0 flex-col rounded-md border border-line bg-white"
+  >
+    <div class="flex min-h-[60px] shrink-0 items-center border-b border-line pl-5 sm:pl-6">
       <h2 id="history-heading" class="flex-1 text-lg font-normal text-ink sm:text-xl">
         Generation history
       </h2>
@@ -33,27 +36,36 @@
         </div>
       </div>
     </div>
-    <div class="px-5 py-6 sm:px-6">
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[640px] table-fixed border-t-2 border-accent text-left text-sm">
+    <div class="flex min-h-0 flex-col p-3 sm:p-5">
+      <div
+        role="region"
+        aria-label="Generation history table"
+        tabindex="0"
+        class="min-h-0 overflow-auto overscroll-contain"
+      >
+        <table class="w-full table-fixed text-left text-sm">
           <caption class="sr-only">
             Generation history
           </caption>
-          <colgroup>
-            <col class="w-[38%]" />
+          <colgroup class="hidden sm:table-column-group">
+            <col class="w-[34%]" />
             <col class="w-[22%]" />
             <col class="w-[26%]" />
-            <col class="w-[14%]" />
+            <col class="w-[18%]" />
           </colgroup>
-          <thead class="border-b border-line bg-white text-xs font-normal uppercase text-slate-500">
+          <thead
+            class="max-sm:sr-only sm:sticky sm:top-0 sm:z-10 border-b border-line bg-white text-xs font-normal uppercase text-slate-500"
+          >
             <tr>
               <th scope="col" class="px-3 py-3 lg:px-6">Title</th>
               <th scope="col" class="px-3 py-3 lg:px-5">Last updated</th>
               <th scope="col" class="px-3 py-3 lg:px-5">Source</th>
-              <th scope="col" class="px-3 py-3 text-right lg:px-6">Export</th>
+              <th scope="col" class="px-1 py-3 text-right lg:px-3">
+                <span class="inline-block w-21 pl-2.5 text-left">Actions</span>
+              </th>
             </tr>
           </thead>
-          <tbody [attr.aria-busy]="loading()">
+          <tbody class="block sm:table-row-group" [attr.aria-busy]="loading()">
             @if (loading()) {
               <tr>
                 <td colspan="4" class="px-3 py-8 text-slate-500 lg:px-6" role="status">
@@ -75,38 +87,61 @@
               </tr>
             } @else {
               @for (entry of entries(); track entry.id) {
-                <tr class="border-b border-line last:border-0">
-                  <td class="break-words px-3 py-4 font-medium text-ink lg:px-6">
+                <tr
+                  class="grid grid-cols-[minmax(0,1fr)_auto] border-b border-line last:border-0 sm:table-row"
+                >
+                  <td
+                    class="col-span-2 min-w-0 break-words px-3 pb-2 pt-4 font-medium text-ink sm:py-4 lg:px-6"
+                  >
                     {{ entry.title }}
                   </td>
-                  <td class="px-3 py-4 text-ink lg:px-5">
+                  <td class="min-w-0 px-3 py-2 text-ink sm:py-4 lg:px-5">
+                    <span class="block text-xs text-slate-500 sm:hidden">Last updated</span>
                     <time [attr.datetime]="entry.updatedAt">{{
                       entry.updatedAt | date: 'MMM d, y, h:mm a'
                     }}</time>
                   </td>
-                  <td class="break-words px-3 py-4 text-slate-500 lg:px-5">
+                  <td
+                    class="col-span-2 row-start-3 min-w-0 break-words px-3 pb-4 pt-2 text-slate-500 sm:py-4 lg:px-5"
+                  >
+                    <span class="block text-xs sm:hidden">Source</span>
                     {{ entry.sourceName === 'Description' ? 'Text description' : entry.sourceName }}
                   </td>
-                  <td class="px-3 py-4 text-right text-slate-500 lg:px-6">
-                    <button
-                      type="button"
-                      (click)="export(entry)"
-                      [disabled]="!entry.hasSummary || exportingId() === entry.id"
-                      [title]="
-                        entry.hasSummary
-                          ? 'Export requirements to Azure DevOps CSV'
-                          : 'This saved generation does not include requirements to export'
-                      "
-                      class="rounded border border-line px-2 py-1 text-xs text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-default disabled:text-slate-400"
-                    >
-                      {{
-                        !entry.hasSummary
-                          ? 'Unavailable'
-                          : exportingId() === entry.id
-                            ? 'Exporting…'
-                            : 'Export'
-                      }}
-                    </button>
+                  <td class="col-start-2 row-start-2 self-end px-1 py-2 text-right sm:py-4 lg:px-3">
+                    <div class="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Edit ' + entry.title"
+                        aria-haspopup="dialog"
+                        title="Edit generation"
+                        (click)="openGeneration(entry, generationDialog)"
+                        class="flex size-10 shrink-0 items-center justify-center rounded text-link hover:bg-canvas"
+                      >
+                        <span
+                          aria-hidden="true"
+                          class="size-5 bg-current [mask-image:url('/pen-to-square-solid-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                        ></span>
+                      </button>
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Export ' + entry.title"
+                        (click)="export(entry)"
+                        [disabled]="!entry.hasSummary || exportingId() === entry.id"
+                        [title]="
+                          entry.hasSummary
+                            ? exportingId() === entry.id
+                              ? 'Exporting�'
+                              : 'Export requirements to Azure DevOps CSV'
+                            : 'This saved generation does not include requirements to export'
+                        "
+                        class="flex size-10 shrink-0 items-center justify-center rounded text-link enabled:hover:bg-canvas disabled:cursor-default disabled:text-slate-400"
+                      >
+                        <span
+                          aria-hidden="true"
+                          class="size-5 bg-current [mask-image:url('/file-export-solid-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                        ></span>
+                      </button>
+                    </div>
                     @if (exportError()?.id === entry.id) {
                       <p role="alert" class="mt-1 text-left text-xs text-red-700">
                         {{ exportError()?.message }}
@@ -128,7 +163,7 @@
       @if (!loading() && !error() && (page() > 1 || hasMore())) {
         <nav
           aria-label="Generation history pages"
-          class="mt-5 flex items-center justify-end gap-4 text-sm"
+          class="mt-3 flex shrink-0 flex-wrap items-center justify-end gap-4 text-sm"
         >
           <button
             type="button"
@@ -152,3 +187,106 @@
     </div>
   </section>
 </main>
+
+<dialog
+  #generationDialog
+  (close)="closeGeneration()"
+  aria-labelledby="generation-dialog-title"
+  class="fixed inset-0 m-auto h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-7xl grid-rows-[minmax(0,2fr)_minmax(0,3fr)_auto] overflow-hidden rounded-md border border-line bg-white p-0 text-ink shadow-xl open:grid backdrop:bg-frame/50 sm:h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-4rem)] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-[minmax(0,1fr)_auto]"
+>
+  <section
+    aria-labelledby="saved-requirements-heading"
+    class="order-last flex min-h-0 min-w-0 flex-col px-5 py-5 md:order-first sm:px-6"
+    [attr.aria-busy]="detailLoading()"
+  >
+    <h3 id="saved-requirements-heading" class="shrink-0 text-sm font-semibold text-ink">
+      Generated requirements
+    </h3>
+    @if (detailLoading()) {
+      <p role="status" class="mt-3 overflow-y-auto text-sm text-slate-500">
+        Loading saved requirements...
+      </p>
+    } @else if (detailError()) {
+      <div class="mt-3 min-h-0 overflow-y-auto">
+        <p role="alert" class="text-sm text-red-700">{{ detailError() }}</p>
+        <button
+          type="button"
+          (click)="loadSelectedGeneration()"
+          class="mt-3 rounded text-sm text-link underline underline-offset-4"
+        >
+          Try again
+        </button>
+      </div>
+    } @else if (savedSummary() !== null) {
+      <div
+        role="region"
+        aria-label="Saved requirement content"
+        tabindex="0"
+        class="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain break-words pr-2 text-sm leading-6 text-ink"
+      >
+        <app-requirements-content [rows]="requirementRows()" />
+      </div>
+    } @else {
+      <p class="mt-3 overflow-y-auto text-sm text-slate-500">
+        Requirements text was not saved for this older generation.
+      </p>
+    }
+  </section>
+  <aside
+    aria-label="Generation details"
+    class="order-first grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_2.25rem] gap-3 border-b border-line bg-canvas px-5 py-5 md:order-last md:border-b-0 md:border-l sm:px-6"
+  >
+    <div
+      role="region"
+      aria-label="Generation information"
+      tabindex="0"
+      class="min-h-0 min-w-0 overflow-y-auto overscroll-contain pr-1"
+    >
+      <h2 id="generation-dialog-title" class="break-words text-lg font-normal sm:text-xl">
+        {{ selectedEntry()?.title }}
+      </h2>
+      @if (selectedEntry(); as entry) {
+        <p class="mt-2 text-sm text-slate-500">
+          Last updated:
+          <time [attr.datetime]="entry.updatedAt">{{
+            entry.updatedAt | date: 'MMM d, y, h:mm a'
+          }}</time>
+        </p>
+        <section aria-labelledby="generation-sources-heading" class="mt-5">
+          <h3 id="generation-sources-heading" class="text-sm font-semibold text-ink">Sources</h3>
+          <p class="mt-2 break-words text-sm text-slate-500">
+            {{ entry.sourceName === 'Description' ? 'Text description' : entry.sourceName }}
+          </p>
+        </section>
+      }
+    </div>
+    <button
+      type="button"
+      autofocus
+      aria-label="Close generation"
+      (click)="generationDialog.close()"
+      class="flex size-9 shrink-0 items-center justify-center self-start rounded text-2xl text-accent hover:bg-white"
+    >
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </aside>
+  <footer
+    class="order-last flex items-center justify-end gap-3 border-t border-line bg-canvas px-5 py-3 sm:px-6 md:col-span-2"
+  >
+    <button
+      type="button"
+      (click)="generationDialog.close()"
+      class="min-h-10 rounded border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-white/70"
+    >
+      Cancel
+    </button>
+    <button
+      type="button"
+      disabled
+      title="Saving will be available when editing is added"
+      class="min-h-10 rounded bg-link px-4 py-2 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-50"
+    >
+      Save
+    </button>
+  </footer>
+</dialog>

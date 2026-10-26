@@ -1,29 +1,28 @@
-<div class="min-h-screen bg-canvas">
-  <header class="bg-frame text-white">
+<div class="flex h-dvh flex-col overflow-hidden bg-canvas">
+  <header class="shrink-0 bg-frame text-white">
     <div class="relative flex h-[60px] items-center px-5">
-      <a routerLink="/" aria-label="Back to dashboard" class="text-sm font-semibold">
-        <span aria-hidden="true" class="text-xl">&larr;</span>
-        <span class="ml-4 hidden whitespace-nowrap text-xs sm:inline md:text-sm lg:text-base">
-          AI Requirements Generator
-        </span>
-      </a>
+      <span
+        class="hidden whitespace-nowrap text-xs font-semibold sm:inline md:text-sm lg:text-base"
+      >
+        AI Requirements Generator
+      </span>
       <div class="absolute left-1/2 -translate-x-1/2 [&_img]:w-[160px] lg:[&_img]:w-[200px]">
         <app-urban-science-brand />
       </div>
     </div>
   </header>
 
-  <section class="border-b border-line bg-white" aria-labelledby="page-heading">
-    <div class="mx-auto max-w-[1440px] px-5 py-4 sm:px-8">
+  <section class="shrink-0 border-b border-line bg-white" aria-labelledby="page-heading">
+    <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-4">
       <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">
         Create your account
       </h1>
     </div>
   </section>
 
-  <main class="flex justify-center px-5 pt-8">
+  <main class="flex min-h-0 flex-1 justify-center px-4 py-3 sm:px-6 sm:py-6">
     <form
-      class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-white p-8 shadow-sm"
+      class="flex max-h-full w-full max-w-md flex-col gap-3 self-start overflow-y-auto overscroll-contain rounded-lg border border-line bg-white p-4 shadow-sm sm:p-6"
       [formGroup]="form"
       (ngSubmit)="submit()"
       novalidate
