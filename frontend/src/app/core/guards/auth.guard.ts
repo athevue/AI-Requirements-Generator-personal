@@ -16,3 +16,12 @@ export const guestGuard: CanActivateFn = async () => {
   const user = await inject(AuthService).restoreSession();
   return user ? router.createUrlTree(['/']) : true;
 };
+
+// Account Management. Only admins and root; everyone else goes to the dashboard.
+// (The backend checks the role again on every request.)
+export const adminGuard: CanActivateFn = async () => {
+  const router = inject(Router);
+  const user = await inject(AuthService).restoreSession();
+  if (!user) return router.createUrlTree(['/login']);
+  return user.role === 'admin' || user.role === 'root' ? true : router.createUrlTree(['/']);
+};

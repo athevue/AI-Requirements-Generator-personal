@@ -107,6 +107,16 @@
           (click)="closeMenu()"
           >Create Requirements</a
         >
+        @if (isAdmin()) {
+          <a
+            routerLink="/accounts"
+            routerLinkActive="text-white"
+            ariaCurrentWhenActive="page"
+            class="block py-2 text-sm font-medium text-link-soft hover:underline"
+            (click)="closeMenu()"
+            >Account Management</a
+          >
+        }
       </nav>
 
       <div class="mt-auto border-t border-white/20 px-5 py-6 text-center">
