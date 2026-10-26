@@ -81,11 +81,11 @@ export class SummaryController {
       }
     }
     if (typeof text !== 'string' || !text.trim()) {
-      throw new BadRequestException('text must be a non-empty string');
+      throw new BadRequestException('Text must be a non-empty string');
     }
 
     if (text.length > 20_000) {
-      throw new BadRequestException('text must be 20,000 characters or less');
+      throw new BadRequestException('Text must be 20,000 characters or less');
     }
 
     // Returning generated summary as JSON for the frontend to fetch
