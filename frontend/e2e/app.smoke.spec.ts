@@ -92,7 +92,7 @@ test('successful generation appears in Dashboard history after refresh', async (
   await expect(page.getByRole('cell', { name: 'Room Booking', exact: true })).toBeVisible();
   await expect(page.locator('time')).toHaveAttribute('datetime', entry.updatedAt);
   await expect(page.getByRole('cell', { name: 'Text description', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Unavailable', exact: true })).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath('dashboard-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.screenshot({ path: testInfo.outputPath('dashboard-mobile.png'), fullPage: true });
