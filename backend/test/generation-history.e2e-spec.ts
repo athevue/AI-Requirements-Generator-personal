@@ -108,14 +108,32 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
         .get('/generation-history')
         .set('Cookie', cookie)
         .expect(200);
-      expect(history.body.items).toEqual([result.body.entry]);
+      expect(history.body.items).toEqual([
+        expect.objectContaining({ ...result.body.entry, hasSummary: true }),
+      ]);
     }
+    const detail = await request(app!.getHttpServer())
+      .get(`/generation-history/${result.body.entry.id}`)
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(detail.body).toEqual({ summary: '- Feature: Search - Find rooms' });
+    await request(app!.getHttpServer())
+      .get(`/generation-history/${result.body.entry.id}`)
+      .set('Cookie', otherCookie)
+      .expect(404);
+    await request(app!.getHttpServer())
+      .get('/generation-history/not-a-uuid')
+      .set('Cookie', cookie)
+      .expect(400);
     const other = await request(app!.getHttpServer())
       .get('/generation-history')
       .set('Cookie', otherCookie)
       .expect(200);
     expect(other.body.items).toEqual([]);
     await request(app!.getHttpServer()).get('/generation-history').expect(401);
+    await request(app!.getHttpServer())
+      .get(`/generation-history/${result.body.entry.id}`)
+      .expect(401);
     await request(app!.getHttpServer())
       .get('/generation-history?page=0')
       .set('Cookie', cookie)
@@ -151,6 +169,7 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
       .expect(200);
     expect(first.body.items).toHaveLength(25);
     expect(first.body.items[0].title).toBe('Item 26');
+    expect(first.body.items[0].hasSummary).toBe(false);
     expect(first.body.hasMore).toBe(true);
     expect(
       second.body.items.map((entry: { title: string }) => entry.title),
