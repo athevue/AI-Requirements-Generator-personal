@@ -401,3 +401,29 @@ test('warns before refresh but allows Dashboard navigation without a warning', a
   await expect(page).toHaveURL('/');
   expect(unexpectedDialogs).toEqual([]);
 });
+
+test('browser Back asks before leaving Create Requirements and cancellation preserves history', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Create Requirements' }).click();
+  await expect(page).toHaveURL('/create');
+
+  // The warning is about navigation itself, even on an empty page.
+  const firstDialog = page.waitForEvent('dialog');
+  await page.evaluate(() => window.history.back());
+  const warning = await firstDialog;
+  expect(warning.type()).toBe('confirm');
+  expect(warning.message()).toBe('Are you sure you want to navigate away?');
+  await warning.dismiss();
+  await expect(page).toHaveURL('/create');
+  await page.getByLabel('Project description').fill('Keep this page until I confirm');
+
+  const secondDialog = page.waitForEvent('dialog');
+  await page.evaluate(() => window.history.back());
+  const confirmed = await secondDialog;
+  expect(confirmed.message()).toBe('Are you sure you want to navigate away?');
+  await confirmed.accept();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+});
