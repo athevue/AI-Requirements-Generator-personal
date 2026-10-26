@@ -79,7 +79,9 @@ export function buildRequirementsCsv(
     if (!info) continue;
     const titles = ['', '', ''];
     titles[info.level - 1] = row.title.trim();
-    const metrics = METRIC_COLUMNS.map((name) => row.metrics[name] ?? '');
+    const metrics = METRIC_COLUMNS.map((name) =>
+      name === 'Priority' ? row.metrics[name]?.trim() || '2' : row.metrics[name] ?? '',
+    );
     lines.push(
       [info.workItemType, ...titles, row.description.trim(), ...metrics].map(escape).join(','),
     );

@@ -16,7 +16,7 @@ describe('requirements CSV export', () => {
     ]);
   });
 
-  it('builds the Azure DevOps hierarchy CSV with blank unset estimates and the feature filename', () => {
+  it('builds the Azure DevOps hierarchy CSV with default priority and the feature filename', () => {
     const file = buildRequirementsCsv(
       [
         '- Feature: Room Search - Find rooms | Priority: 1 | Business Value: 80',
@@ -32,8 +32,8 @@ describe('requirements CSV export', () => {
         [
           'Work Item Type,Title 1,Title 2,Title 3,Description,Priority,Effort,Business Value,Time Criticality,Remaining Work',
           '"Feature","Room Search","","","Find rooms","1","","80","",""',
-          '"Product Backlog Item","","Capacity","","Filter by capacity","","","","",""',
-          '"Task","","","Empty state","Explain when no rooms match","","","","","3"',
+          '"Product Backlog Item","","Capacity","","Filter by capacity","2","","","",""',
+          '"Task","","","Empty state","Explain when no rooms match","2","","","","3"',
         ].join('\r\n'),
     );
   });
@@ -42,7 +42,7 @@ describe('requirements CSV export', () => {
     expect(buildRequirementsCsv('No requirements in the source.')).toBeNull();
   });
 
-  it('exports edited rows directly, preserving multiline text and unset estimates', () => {
+  it('exports edited rows directly, preserving multiline text and defaulting an unset priority', () => {
     const file = buildRequirementsCsv([
       {
         type: 'task', label: 'Task', title: 'Approve - booking',
@@ -51,7 +51,7 @@ describe('requirements CSV export', () => {
     ], new Date('2026-10-26T00:00:00Z'));
     expect(file?.fileName).toBe('requirements-2026-10-26.csv');
     expect(file?.content).toContain(
-      '"Task","","","Approve - booking","Check Priority: 2\nthen approve ""booking""","","","","",""',
+      '"Task","","","Approve - booking","Check Priority: 2\nthen approve ""booking""","2","","","",""',
     );
     expect(buildRequirementsCsv([])).toBeNull();
   });

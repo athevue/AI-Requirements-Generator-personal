@@ -354,7 +354,7 @@ test('saves requirement edits to CSV and discards cancelled changes', async ({ p
   expect(csv).toContain('"Reserve rooms\nwith approval","1","8"');
   expect(csv).toContain('"Product Backlog Item","","Approve booking"');
   expect(csv).toContain(
-    '"Product Backlog Item","","Approve booking","","Approve room reservations.","","","","",""',
+    '"Product Backlog Item","","Approve booking","","Approve room reservations.","2","","","",""',
   );
   expect(csv).not.toContain('Old task');
   await page.setViewportSize({ width: 375, height: 812 });
