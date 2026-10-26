@@ -45,6 +45,7 @@ export class HomePage {
   protected readonly sourceText = signal('');
   protected readonly isGenerating = signal(false);
   protected readonly generatedSummary = signal('');
+  protected readonly saveError = signal('');
   protected readonly generationError = signal('');
   private readonly savedRows = signal<RequirementRow[] | null>(null);
   protected readonly draftRows = signal<RequirementRow[] | null>(null);
@@ -398,6 +399,7 @@ export class HomePage {
     this.savedRows.set(null);
     this.editStatus.set('');
     this.generatedSummary.set('');
+    this.saveError.set('');
 
     // POSTing a request to the backend via summary endpoint
     try {
@@ -429,6 +431,13 @@ export class HomePage {
       }
 
       this.generatedSummary.set(result.summary);
+      this.saveError.set(
+        result.saved === false
+          ? typeof result.saveError === 'string'
+            ? result.saveError
+            : 'The Dashboard entry could not be saved. Export your requirements before leaving.'
+          : '',
+      );
     } catch (error) {
       this.generationError.set(
         error instanceof Error ? error.message : 'Unable to connect to the backend.',

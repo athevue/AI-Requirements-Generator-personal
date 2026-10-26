@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, UrlTree } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { type AuthUser, AuthService } from '../services/auth.service';
 import { authGuard } from './auth.guard';
 
 describe('authGuard', () => {
   // Runs the guard as if the user opened `url`, with the backend saying who is signed in
-  async function openPage(url: string, user: { id: string; email: string } | null) {
+  async function openPage(url: string, user: AuthUser | null) {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     vi.spyOn(TestBed.inject(AuthService), 'restoreSession').mockResolvedValue(user);
     return TestBed.runInInjectionContext(() => authGuard({} as never, { url } as never)) as Promise<
@@ -21,6 +21,6 @@ describe('authGuard', () => {
   });
 
   it('lets signed-in users in', async () => {
-    expect(await openPage('/', { id: '1', email: 'warif@example.com' })).toBe(true);
+    expect(await openPage('/', { id: '1', email: 'warif@example.com', role: 'user' })).toBe(true);
   });
 });

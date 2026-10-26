@@ -147,7 +147,7 @@
       </div>
 
       <div
-        class="flex flex-1 flex-col p-5 sm:p-6"
+        class="flex min-h-0 flex-1 flex-col p-5 sm:p-6"
         aria-live="polite"
         [attr.aria-busy]="isGenerating()"
       >
@@ -163,6 +163,9 @@
             Generating your requirements...
           </div>
         } @else if (generatedSummary()) {
+          @if (saveError()) {
+            <p role="alert" class="mb-4 text-sm text-red-700">{{ saveError() }}</p>
+          }
           @if (draftRows() !== null) {
             <div class="mb-4">
               <h3 class="font-semibold text-ink">Edit requirements</h3>
@@ -295,48 +298,50 @@
               </button>
             </div>
           } @else {
-            <div
-              role="region"
-              aria-label="Generated requirement content"
-              tabindex="0"
-              class="max-h-[min(60vh,32rem)] space-y-2 overflow-y-auto overscroll-contain pr-2 text-left text-sm leading-6 text-ink"
-            >
-              @for (row of requirementRows(); track $index) {
-                @if (row.type === 'feature') {
-                  <div class="break-words pt-4 first:pt-0">
-                    <h3 class="text-sm font-semibold">{{ row.label }}: {{ row.title }}</h3>
-                    @if (row.description) {
-                      <p class="whitespace-pre-wrap">{{ row.description }}</p>
-                    }
-                    @if (metricSummary(row.metrics)) {
-                      <p class="text-xs text-slate-500">{{ metricSummary(row.metrics) }}</p>
-                    }
-                  </div>
-                } @else if (row.type === 'text') {
-                  <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
-                } @else {
-                  <p
-                    class="break-words"
-                    [class.ml-4]="row.type === 'backlog item'"
-                    [class.ml-8]="row.type === 'task'"
-                  >
-                    <span aria-hidden="true">• </span
-                    ><strong class="font-semibold">{{ row.label }}: {{ row.title }}</strong>
-                    @if (row.description) {
-                      - {{ row.description }}
-                    }
-                    @if (metricSummary(row.metrics)) {
-                      <span class="block text-xs text-slate-500">{{
-                        metricSummary(row.metrics)
-                      }}</span>
-                    }
+            <div class="relative min-h-64 flex-1">
+              <div
+                role="region"
+                aria-label="Generated requirement content"
+                tabindex="0"
+                class="absolute inset-0 space-y-2 overflow-y-auto overscroll-contain pr-2 text-left text-sm leading-6 text-ink"
+              >
+                @for (row of requirementRows(); track $index) {
+                  @if (row.type === 'feature') {
+                    <div class="break-words pt-4 first:pt-0">
+                      <h3 class="text-sm font-semibold">{{ row.label }}: {{ row.title }}</h3>
+                      @if (row.description) {
+                        <p class="whitespace-pre-wrap">{{ row.description }}</p>
+                      }
+                      @if (metricSummary(row.metrics)) {
+                        <p class="text-xs text-slate-500">{{ metricSummary(row.metrics) }}</p>
+                      }
+                    </div>
+                  } @else if (row.type === 'text') {
+                    <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
+                  } @else {
+                    <p
+                      class="break-words"
+                      [class.ml-4]="row.type === 'backlog item'"
+                      [class.ml-8]="row.type === 'task'"
+                    >
+                      <span aria-hidden="true">• </span
+                      ><strong class="font-semibold">{{ row.label }}: {{ row.title }}</strong>
+                      @if (row.description) {
+                        - {{ row.description }}
+                      }
+                      @if (metricSummary(row.metrics)) {
+                        <span class="block text-xs text-slate-500">{{
+                          metricSummary(row.metrics)
+                        }}</span>
+                      }
+                    </p>
+                  }
+                } @empty {
+                  <p class="text-slate-500">
+                    No requirements remain. Select Edit requirements to add an item.
                   </p>
                 }
-              } @empty {
-                <p class="text-slate-500">
-                  No requirements remain. Select Edit requirements to add an item.
-                </p>
-              }
+              </div>
             </div>
           }
         } @else {
@@ -370,7 +375,14 @@
           <p role="status" class="my-3 text-sm text-slate-500">{{ editStatus() }}</p>
         }
         @if (generatedSummary() && !isGenerating() && draftRows() === null) {
-          <div class="mt-auto flex flex-wrap gap-3 border-t border-line pt-5">
+          <div class="mt-5 flex shrink-0 flex-wrap justify-end gap-3 border-t border-line pt-5">
+            <button
+              type="button"
+              (click)="startEditing()"
+              class="w-full rounded-md border border-link px-5 py-3 text-sm font-semibold text-link sm:w-auto"
+            >
+              Edit requirements
+            </button>
             <button
               type="button"
               (click)="exportCsv()"
@@ -391,13 +403,6 @@
                 />
               </svg>
               Export to Azure DevOps CSV
-            </button>
-            <button
-              type="button"
-              (click)="startEditing()"
-              class="w-full rounded-md border border-link px-5 py-3 text-sm font-semibold text-link sm:w-auto"
-            >
-              Edit requirements
             </button>
           </div>
         }
@@ -444,7 +449,8 @@
 >
   <h2 id="delete-dialog-title" class="text-lg font-semibold">Delete item?</h2>
   <p id="delete-dialog-description" class="mt-2 text-sm text-slate-500">
-    Are you sure you want to delete item {{ (pendingDeleteIndex() ?? 0) + 1 }}? You can undo this while editing.
+    Are you sure you want to delete item {{ (pendingDeleteIndex() ?? 0) + 1 }}? You can undo this
+    while editing.
   </p>
   <div class="mt-6 flex justify-center gap-3">
     <button

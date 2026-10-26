@@ -12,6 +12,7 @@ describe('AuthService', () => {
     id: '1',
     email: 'warif@example.com',
     passwordHash,
+    role: 'user',
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -33,7 +34,11 @@ describe('AuthService', () => {
     expect(saved.email).toBe('warif@example.com');
     expect(saved.passwordHash).not.toBe('Hunter22abc!');
     expect(await bcrypt.compare('Hunter22abc!', saved.passwordHash)).toBe(true);
-    expect(result).toEqual({ id: '1', email: 'warif@example.com' });
+    expect(result).toEqual({
+      id: '1',
+      email: 'warif@example.com',
+      role: 'user',
+    });
   });
 
   it('signup rejects bad input before touching the database', async () => {
@@ -80,7 +85,11 @@ describe('AuthService', () => {
       password: 'Hunter22abc!',
     });
     expect(repo.findByEmail).toHaveBeenCalledWith('warif@example.com');
-    expect(user).toEqual({ id: '1', email: 'warif@example.com' });
+    expect(user).toEqual({
+      id: '1',
+      email: 'warif@example.com',
+      role: 'user',
+    });
   });
 
   it('login fails the same way for a wrong password or a missing account', async () => {

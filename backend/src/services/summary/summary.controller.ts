@@ -6,10 +6,12 @@ import {
   Body,
   Controller,
   Post,
+  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { SummaryService } from './summary.service.js';
+import type { AuthedRequest } from '../auth/auth.guard.js';
 
 @Controller('summary') // Creating summary endpoint URL path
 export class SummaryController {
@@ -23,6 +25,7 @@ export class SummaryController {
     }),
   )
   async summarize(
+    @Req() request: AuthedRequest,
     @Body('text') text: unknown,
     @UploadedFile() file?: { originalname: string; buffer: Buffer },
   ) {
@@ -86,8 +89,10 @@ export class SummaryController {
     }
 
     // Returning generated summary as JSON for the frontend to fetch
-    const summary = await this.summaryService.summarize(text.trim());
-
-    return { summary };
+    return this.summaryService.summarize(
+      text.trim(),
+      request.userId,
+      file?.originalname,
+    );
   }
 }
