@@ -59,7 +59,10 @@ export function parseRequirementRows(summary: string): RequirementRow[] {
   return rows;
 }
 
-export function buildRequirementsCsv(summary: string, date = new Date()): RequirementsCsv | null {
+export function buildRequirementsCsv(
+  source: string | readonly RequirementRow[],
+  date = new Date(),
+): RequirementsCsv | null {
   const levels: Record<string, { level: number; workItemType: string }> = {
     feature: { level: 1, workItemType: 'Feature' },
     'backlog item': { level: 2, workItemType: 'Product Backlog Item' },
@@ -69,15 +72,15 @@ export function buildRequirementsCsv(summary: string, date = new Date()): Requir
   const lines = [
     ['Work Item Type', 'Title 1', 'Title 2', 'Title 3', 'Description', ...METRIC_COLUMNS].join(','),
   ];
-  const rows = parseRequirementRows(summary);
+  const rows = typeof source === 'string' ? parseRequirementRows(source) : source;
 
   for (const row of rows) {
     const info = levels[row.type];
     if (!info) continue;
     const titles = ['', '', ''];
     titles[info.level - 1] = row.title.trim();
-    const metrics = METRIC_COLUMNS.map(
-      (name) => row.metrics[name] ?? (name === 'Priority' ? '2' : ''),
+    const metrics = METRIC_COLUMNS.map((name) =>
+      name === 'Priority' ? row.metrics[name]?.trim() || '2' : row.metrics[name] ?? '',
     );
     lines.push(
       [info.workItemType, ...titles, row.description.trim(), ...metrics].map(escape).join(','),

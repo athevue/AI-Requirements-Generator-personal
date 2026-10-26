@@ -1,4 +1,5 @@
 import mammoth from 'mammoth';
+import { PDFParse } from 'pdf-parse';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   BadRequestException,
@@ -41,14 +42,23 @@ export class SummaryController {
         if (file.buffer.subarray(0, 5).toString() !== '%PDF-') {
           throw new BadRequestException('The file is not a valid PDF');
         }
-        // Send the PDF bytes to the service for Gemini to process
-        return this.summaryService.summarizePdf(
-          file.buffer,
-          request.userId,
-          file.originalname,
-        );
-      }
-      if (name.endsWith('.docx')) {
+        const parser = new PDFParse({ data: file.buffer });
+        try {
+          const result = await parser.getText({ pageJoiner: '' });
+          text = result.text;
+        } catch {
+          throw new BadRequestException(
+            'The PDF could not be read. It may be damaged or password-protected.',
+          );
+        } finally {
+          await parser.destroy();
+        }
+        if (typeof text !== 'string' || !text.trim()) {
+          throw new BadRequestException(
+            'The PDF contains no extractable text. Scanned PDFs need OCR; upload a text-based PDF, DOCX, or TXT file.',
+          );
+        }
+      } else if (name.endsWith('.docx')) {
         try {
           const result = await mammoth.extractRawText({ buffer: file.buffer });
           text = result.value;

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, guestGuard } from './core/guards/auth.guard';
+import { confirmHistoryNavigation } from './core/guards/confirm-history-navigation.guard';
 
 export const routes: Routes = [
   {
@@ -31,6 +32,7 @@ export const routes: Routes = [
       },
       {
         path: 'create',
+        canDeactivate: [confirmHistoryNavigation],
         title: 'Create Requirements | Urban Science',
         loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
       },

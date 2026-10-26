@@ -39,7 +39,7 @@ export class SummaryService {
     this.apiKey = apiKey;
     this.models = [
       ...new Set([
-        process.env.OPENROUTER_MODEL?.trim() || 'google/gemini-3.5-flash-lite',
+        process.env.OPENROUTER_MODEL?.trim() || 'google/gemini-3.8-flash',
         process.env.OPENROUTER_FALLBACK_MODEL?.trim() || 'openai/gpt-4o-mini',
       ]),
     ];

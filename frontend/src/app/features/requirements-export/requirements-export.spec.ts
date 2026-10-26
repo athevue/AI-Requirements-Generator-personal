@@ -16,7 +16,7 @@ describe('requirements CSV export', () => {
     ]);
   });
 
-  it('builds the Azure DevOps hierarchy CSV with the same defaults and filename', () => {
+  it('builds the Azure DevOps hierarchy CSV with default priority and the feature filename', () => {
     const file = buildRequirementsCsv(
       [
         '- Feature: Room Search - Find rooms | Priority: 1 | Business Value: 80',
@@ -40,5 +40,19 @@ describe('requirements CSV export', () => {
 
   it('returns no export for summaries without requirement rows', () => {
     expect(buildRequirementsCsv('No requirements in the source.')).toBeNull();
+  });
+
+  it('exports edited rows directly, preserving multiline text and defaulting an unset priority', () => {
+    const file = buildRequirementsCsv([
+      {
+        type: 'task', label: 'Task', title: 'Approve - booking',
+        description: 'Check Priority: 2\nthen approve "booking"', metrics: {},
+      },
+    ], new Date('2026-10-26T00:00:00Z'));
+    expect(file?.fileName).toBe('requirements-2026-10-26.csv');
+    expect(file?.content).toContain(
+      '"Task","","","Approve - booking","Check Priority: 2\nthen approve ""booking""","2","","","",""',
+    );
+    expect(buildRequirementsCsv([])).toBeNull();
   });
 });

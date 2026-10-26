@@ -72,7 +72,7 @@ describe('SummaryService OpenRouter', () => {
         json_schema: { schema: { required: ['title', 'summary'] } },
       },
       provider: { require_parameters: true },
-      models: ['google/gemini-3.5-flash-lite', 'openai/gpt-4o-mini'],
+      models: ['google/gemini-3.8-flash', 'openai/gpt-4o-mini'],
       messages: [
         {
           role: 'system',

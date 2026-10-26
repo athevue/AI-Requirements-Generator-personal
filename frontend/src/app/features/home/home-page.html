@@ -76,7 +76,7 @@
         <div class="mt-auto flex flex-col items-end border-t border-line pt-5">
           <button
             type="button"
-            [disabled]="isGenerating()"
+            [disabled]="isGenerating() || draftRows() !== null"
             (click)="generateRequirements()"
             class="flex w-full items-center justify-center gap-2 rounded-md bg-link px-5 py-3 text-sm font-semibold text-white disabled:opacity-70 disabled:cursor-not-allowed sm:w-auto"
           >
@@ -96,6 +96,11 @@
             </svg>
             {{ isGenerating() ? 'Generating...' : 'Generate requirements' }}
           </button>
+          @if (draftRows() !== null) {
+            <p class="mt-2 text-sm text-slate-500">
+              Save or cancel your edits before generating again.
+            </p>
+          }
           @if (generationError()) {
             <p role="alert" class="mt-2 self-stretch text-sm text-red-600">
               {{ generationError() }}
@@ -161,47 +166,188 @@
           @if (saveError()) {
             <p role="alert" class="mb-4 text-sm text-red-700">{{ saveError() }}</p>
           }
-          <div class="relative min-h-64 flex-1">
+          @if (draftRows() !== null) {
+            <div class="mb-4">
+              <h3 class="font-semibold text-ink">Edit requirements</h3>
+              <p class="mt-1 text-sm text-slate-500">
+                Changes are kept until you refresh this page. Save before exporting.
+              </p>
+            </div>
             <div
               role="region"
-              aria-label="Generated requirement content"
-              tabindex="0"
-              class="absolute inset-0 space-y-2 overflow-y-auto overscroll-contain pr-2 text-left text-sm leading-6 text-ink"
+              aria-label="Requirement editor"
+              class="max-h-[min(60vh,32rem)] space-y-4 overflow-y-auto pr-2"
             >
-              @for (row of requirementRows(); track $index) {
-                @if (row.type === 'feature') {
-                  <div class="break-words pt-4 first:pt-0">
-                    <h3 class="text-sm font-semibold">{{ row.label }}: {{ row.title }}</h3>
-                    @if (row.description) {
-                      <p>{{ row.description }}</p>
-                    }
-                    @if (metricSummary(row.metrics)) {
-                      <p class="text-xs text-slate-500">{{ metricSummary(row.metrics) }}</p>
+              @for (row of draftRows(); track $index; let i = $index) {
+                <fieldset class="min-w-0 rounded-md border border-line p-4">
+                  <legend class="px-1 text-sm font-semibold text-ink">Item {{ i + 1 }}</legend>
+                  @if (row.type !== 'text') {
+                    <label [for]="'edit-type-' + i" class="block text-sm font-semibold">Type</label>
+                    <select
+                      [id]="'edit-type-' + i"
+                      [ngModel]="row.type"
+                      (ngModelChange)="updateDraft(i, 'type', $event)"
+                      required
+                      class="mt-1 mb-3 w-full rounded border border-line bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="" disabled>Select a type</option>
+                      <option value="feature">Feature</option>
+                      <option value="backlog item">Backlog item</option>
+                      <option value="task">Task</option>
+                    </select>
+                    <label [for]="'edit-title-' + i" class="block text-sm font-semibold"
+                      >Title</label
+                    >
+                    <input
+                      [id]="'edit-title-' + i"
+                      type="text"
+                      required
+                      [value]="row.title"
+                      (input)="updateDraft(i, 'title', $any($event.target).value)"
+                      class="mt-1 mb-3 w-full rounded border border-line px-3 py-2 text-sm"
+                    />
+                  }
+                  <label [for]="'edit-description-' + i" class="block text-sm font-semibold">{{
+                    row.type === 'text' ? 'Text' : 'Description'
+                  }}</label>
+                  <textarea
+                    [id]="'edit-description-' + i"
+                    [required]="row.isNew || row.type === 'text'"
+                    [value]="row.description"
+                    (input)="updateDraft(i, 'description', $any($event.target).value)"
+                    rows="3"
+                    class="mt-1 w-full resize-y rounded border border-line px-3 py-2 text-sm"
+                  ></textarea>
+                  <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    @for (name of editableMetrics(row.type); track name) {
+                      <div>
+                        <label
+                          [for]="'edit-' + i + '-' + name"
+                          class="block text-sm font-semibold"
+                          >{{ name }}</label
+                        >
+                        <select
+                          [id]="'edit-' + i + '-' + name"
+                          [ngModel]="row.metrics[name] ?? ''"
+                          [attr.aria-describedby]="'estimate-hint-' + i"
+                          (ngModelChange)="updateMetric(i, name, $event)"
+                          class="mt-1 w-full rounded border border-line bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="">Not set</option>
+                          @for (value of metricOptions(name, row.metrics[name]); track value) {
+                            <option [value]="value">{{ value }}</option>
+                          }
+                        </select>
+                      </div>
                     }
                   </div>
-                } @else if (row.type === 'text') {
-                  <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
-                } @else {
-                  <p
-                    class="break-words"
-                    [class.ml-4]="row.type === 'backlog item'"
-                    [class.ml-8]="row.type === 'task'"
+                  @if (row.type !== 'text') {
+                    <p [id]="'estimate-hint-' + i" class="mt-2 text-xs leading-5 text-slate-500">
+                      Estimates are optional. Priority: 1–4.
+                      @if (row.type === 'task') {
+                        Remaining Work: 0–168 whole hours (existing estimates are preserved).
+                      } @else {
+                        Effort: 1, 2, 3, 5, 8, 13, or 21. Business Value and Time Criticality:
+                        1–100.
+                      }
+                    </p>
+                  }
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Delete item ' + (i + 1)"
+                    (click)="requestDelete(i, deleteDialog)"
+                    class="mt-3 rounded-md border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
                   >
-                    <span aria-hidden="true">• </span
-                    ><strong class="font-semibold">{{ row.label }}: {{ row.title }}</strong>
-                    @if (row.description) {
-                      - {{ row.description }}
-                    }
-                    @if (metricSummary(row.metrics)) {
-                      <span class="block text-xs text-slate-500">{{
-                        metricSummary(row.metrics)
-                      }}</span>
-                    }
+                    Delete item
+                  </button>
+                </fieldset>
+              } @empty {
+                <p class="text-sm text-slate-500">
+                  All items removed. Add a requirement or save the empty result.
+                </p>
+              }
+              <button
+                type="button"
+                (click)="addRequirement()"
+                class="rounded-md border border-link px-4 py-2 text-sm font-semibold text-link"
+              >
+                Add requirement
+              </button>
+            </div>
+            @if (editError()) {
+              <p role="alert" class="mt-3 text-sm text-red-600">{{ editError() }}</p>
+            }
+            <div class="mt-5 flex flex-wrap gap-3 border-t border-line pt-5">
+              <button
+                type="button"
+                (click)="saveEdits()"
+                class="rounded-md bg-link px-5 py-3 text-sm font-semibold text-white"
+              >
+                Save changes
+              </button>
+              <button
+                type="button"
+                (click)="undoEdit()"
+                [disabled]="!canUndo()"
+                class="rounded-md border border-line px-5 py-3 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                (click)="cancelEditing(cancelDialog)"
+                class="rounded-md border border-line px-5 py-3 text-sm font-semibold text-ink"
+              >
+                Cancel
+              </button>
+            </div>
+          } @else {
+            <div class="relative min-h-64 flex-1">
+              <div
+                role="region"
+                aria-label="Generated requirement content"
+                tabindex="0"
+                class="absolute inset-0 space-y-2 overflow-y-auto overscroll-contain pr-2 text-left text-sm leading-6 text-ink"
+              >
+                @for (row of requirementRows(); track $index) {
+                  @if (row.type === 'feature') {
+                    <div class="break-words pt-4 first:pt-0">
+                      <h3 class="text-sm font-semibold">{{ row.label }}: {{ row.title }}</h3>
+                      @if (row.description) {
+                        <p class="whitespace-pre-wrap">{{ row.description }}</p>
+                      }
+                      @if (metricSummary(row.metrics)) {
+                        <p class="text-xs text-slate-500">{{ metricSummary(row.metrics) }}</p>
+                      }
+                    </div>
+                  } @else if (row.type === 'text') {
+                    <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
+                  } @else {
+                    <p
+                      class="break-words"
+                      [class.ml-4]="row.type === 'backlog item'"
+                      [class.ml-8]="row.type === 'task'"
+                    >
+                      <span aria-hidden="true">• </span
+                      ><strong class="font-semibold">{{ row.label }}: {{ row.title }}</strong>
+                      @if (row.description) {
+                        - {{ row.description }}
+                      }
+                      @if (metricSummary(row.metrics)) {
+                        <span class="block text-xs text-slate-500">{{
+                          metricSummary(row.metrics)
+                        }}</span>
+                      }
+                    </p>
+                  }
+                } @empty {
+                  <p class="text-slate-500">
+                    No requirements remain. Select Edit requirements to add an item.
                   </p>
                 }
-              }
+              </div>
             </div>
-          </div>
+          }
         } @else {
           <div class="flex min-h-64 flex-col items-center justify-center text-center">
             <div
@@ -229,8 +375,11 @@
           </div>
         }
 
-        @if (generatedSummary() && !isGenerating()) {
-          <div class="mt-5 flex shrink-0 justify-end border-t border-line pt-5">
+        @if (editStatus()) {
+          <p role="status" class="my-3 text-sm text-slate-500">{{ editStatus() }}</p>
+        }
+        @if (generatedSummary() && !isGenerating() && draftRows() === null) {
+          <div class="mt-5 flex shrink-0 flex-wrap gap-3 border-t border-line pt-5">
             <button
               type="button"
               (click)="exportCsv()"
@@ -252,9 +401,76 @@
               </svg>
               Export to Azure DevOps CSV
             </button>
+            <button
+              type="button"
+              (click)="startEditing()"
+              class="w-full rounded-md border border-link px-5 py-3 text-sm font-semibold text-link sm:w-auto"
+            >
+              Edit requirements
+            </button>
           </div>
         }
       </div>
     </section>
   </div>
 </main>
+
+<dialog
+  #cancelDialog
+  aria-labelledby="cancel-dialog-title"
+  aria-describedby="cancel-dialog-description"
+  class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-black/30"
+>
+  <h2 id="cancel-dialog-title" class="text-lg font-semibold">Discard changes?</h2>
+  <p id="cancel-dialog-description" class="mt-2 text-sm text-slate-500">
+    Your unsaved edits will be lost.
+  </p>
+  <div class="mt-6 flex justify-center gap-3">
+    <button
+      type="button"
+      (click)="discardEdits(); cancelDialog.close()"
+      class="rounded-md bg-link px-4 py-2 text-sm font-semibold text-white"
+    >
+      Discard changes
+    </button>
+    <button
+      type="button"
+      autofocus
+      (click)="cancelDialog.close()"
+      class="rounded-md border border-line px-4 py-2 text-sm font-semibold"
+    >
+      Keep editing
+    </button>
+  </div>
+</dialog>
+
+<dialog
+  #deleteDialog
+  aria-labelledby="delete-dialog-title"
+  aria-describedby="delete-dialog-description"
+  (close)="pendingDeleteIndex.set(null)"
+  class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-black/30"
+>
+  <h2 id="delete-dialog-title" class="text-lg font-semibold">Delete item?</h2>
+  <p id="delete-dialog-description" class="mt-2 text-sm text-slate-500">
+    Are you sure you want to delete item {{ (pendingDeleteIndex() ?? 0) + 1 }}? You can undo this
+    while editing.
+  </p>
+  <div class="mt-6 flex justify-center gap-3">
+    <button
+      type="button"
+      (click)="confirmDelete(); deleteDialog.close()"
+      class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white"
+    >
+      Delete item
+    </button>
+    <button
+      type="button"
+      autofocus
+      (click)="deleteDialog.close()"
+      class="rounded-md border border-line px-4 py-2 text-sm font-semibold"
+    >
+      Keep editing
+    </button>
+  </div>
+</dialog>
