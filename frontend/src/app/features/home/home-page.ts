@@ -14,6 +14,7 @@ const METRIC_COLUMNS = [
 ];
 
 interface RequirementRow {
+  isNew?: boolean;
   type: string;
   label: string;
   title: string;
@@ -188,7 +189,7 @@ export class HomePage {
   }
 
   protected editableMetrics(type: string): string[] {
-    if (type === 'text') return [];
+    if (type === 'text' || !type) return [];
     return type === 'task'
       ? ['Priority', 'Remaining Work']
       : ['Priority', 'Effort', 'Business Value', 'Time Criticality'];
@@ -212,7 +213,7 @@ export class HomePage {
     this.rememberDraft();
     this.draftRows.update((rows) => [
       ...(rows ?? []),
-      { type: 'task', label: 'Task', title: '', description: '', metrics: {} },
+      { type: '', label: '', title: '', description: '', metrics: {}, isNew: true },
     ]);
     this.editError.set('');
   }
@@ -267,8 +268,16 @@ export class HomePage {
     const rows = this.draftRows();
     if (rows === null) return;
     for (const [index, row] of rows.entries()) {
+      if (!['feature', 'backlog item', 'task', 'text'].includes(row.type)) {
+        this.editError.set(`Item ${index + 1}: select a type.`);
+        return;
+      }
       if (!(row.type === 'text' ? row.description : row.title).trim()) {
         this.editError.set(`Item ${index + 1}: enter ${row.type === 'text' ? 'text' : 'a title'}.`);
+        return;
+      }
+      if (row.isNew && !row.description.trim()) {
+        this.editError.set(`Item ${index + 1}: enter a description.`);
         return;
       }
       for (const name of this.editableMetrics(row.type)) {
@@ -302,6 +311,7 @@ export class HomePage {
     this.savedRows.set(
       rows.map((row) => ({
         ...row,
+        isNew: false,
         label: labels[row.type],
         title: row.title.trim(),
         description: row.description.trim(),

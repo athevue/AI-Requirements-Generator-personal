@@ -7,6 +7,29 @@ describe('HomePage', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
   });
 
+  it('requires an explicit type, title, and nonblank description for added requirements', () => {
+    const page = TestBed.createComponent(HomePage).componentInstance;
+    page['generatedSummary'].set('Feature: Booking - Reserve rooms');
+    page['startEditing']();
+    page['addRequirement']();
+    page['saveEdits']();
+    expect(page['editError']()).toBe('Item 2: select a type.');
+    page['updateDraft'](1, 'type', 'task');
+    page['saveEdits']();
+    expect(page['editError']()).toBe('Item 2: enter a title.');
+    page['updateDraft'](1, 'title', 'Approve booking');
+    page['updateDraft'](1, 'description', '   ');
+    page['saveEdits']();
+    expect(page['editError']()).toBe('Item 2: enter a description.');
+    expect(page['draftRows']()).not.toBeNull();
+    page['updateDraft'](1, 'description', ' Approve room reservations. ');
+    page['saveEdits']();
+    expect(page['draftRows']()).toBeNull();
+    expect(page['requirementRows']()[1]).toMatchObject({
+      type: 'task', title: 'Approve booking', description: 'Approve room reservations.',
+    });
+  });
+
   it('warns on refresh only when the page contains work', () => {
     const page = TestBed.createComponent(HomePage).componentInstance;
     const warningShown = () => {

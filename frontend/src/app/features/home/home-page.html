@@ -185,10 +185,12 @@
                     <label [for]="'edit-type-' + i" class="block text-sm font-semibold">Type</label>
                     <select
                       [id]="'edit-type-' + i"
-                      [value]="row.type"
-                      (change)="updateDraft(i, 'type', $any($event.target).value)"
+                      [ngModel]="row.type"
+                      (ngModelChange)="updateDraft(i, 'type', $event)"
+                      required
                       class="mt-1 mb-3 w-full rounded border border-line bg-white px-3 py-2 text-sm"
                     >
+                      <option value="" disabled>Select a type</option>
                       <option value="feature">Feature</option>
                       <option value="backlog item">Backlog item</option>
                       <option value="task">Task</option>
@@ -199,6 +201,7 @@
                     <input
                       [id]="'edit-title-' + i"
                       type="text"
+                      required
                       [value]="row.title"
                       (input)="updateDraft(i, 'title', $any($event.target).value)"
                       class="mt-1 mb-3 w-full rounded border border-line px-3 py-2 text-sm"
@@ -209,6 +212,7 @@
                   }}</label>
                   <textarea
                     [id]="'edit-description-' + i"
+                    [required]="row.isNew || row.type === 'text'"
                     [value]="row.description"
                     (input)="updateDraft(i, 'description', $any($event.target).value)"
                     rows="3"

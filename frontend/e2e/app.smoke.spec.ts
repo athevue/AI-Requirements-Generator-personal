@@ -328,8 +328,14 @@ test('saves requirement edits to CSV and discards cancelled changes', async ({ p
   await page.getByRole('dialog', { name: 'Delete item?' }).getByRole('button', { name: 'Delete item', exact: true }).click();
   await editor.getByRole('button', { name: 'Add requirement', exact: true }).click();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('select a type');
+  await editor.getByLabel('Type', { exact: true }).last().selectOption('task');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('enter a title');
   await editor.getByLabel('Title', { exact: true }).last().fill('Approve booking');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('enter a description');
+  await editor.getByLabel('Description', { exact: true }).last().fill('Approve room reservations.');
   await editor.getByLabel('Type', { exact: true }).last().selectOption('backlog item');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   const content = page.getByRole('region', { name: 'Generated requirement content' });
@@ -361,7 +367,9 @@ test('saves requirement edits to CSV and discards cancelled changes', async ({ p
   await expect(content).toContainText('No requirements remain');
   await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
   await editor.getByRole('button', { name: 'Add requirement', exact: true }).click();
+  await editor.getByLabel('Type', { exact: true }).selectOption('task');
   await editor.getByLabel('Title', { exact: true }).fill('Restored task');
+  await editor.getByLabel('Description', { exact: true }).fill('Restore the booking task.');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(content).toContainText('Task: Restored task');
 });
