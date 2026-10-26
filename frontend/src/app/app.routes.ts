@@ -1,5 +1,9 @@
-import { Routes } from '@angular/router';
+import { type CanDeactivateFn, Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
+
+const confirmLeaveRequirements: CanDeactivateFn<{ canLeavePage(): boolean }> =
+  (component, _route, _state, nextState) =>
+    nextState.url.split('?')[0] === '/login' || component.canLeavePage();
 
 export const routes: Routes = [
   {
@@ -31,6 +35,7 @@ export const routes: Routes = [
       },
       {
         path: 'create',
+        canDeactivate: [confirmLeaveRequirements],
         title: 'Create Requirements | Urban Science',
         loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
       },

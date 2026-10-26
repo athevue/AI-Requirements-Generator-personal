@@ -81,6 +81,7 @@ test('successful generation appears in Dashboard history after refresh', async (
   await page.getByRole('button', { name: 'Export to Azure DevOps CSV' }).click();
   const download = await downloadEvent;
   expect(download.suggestedFilename()).toBe('room-search-requirements.csv');
+  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page
     .getByRole('navigation', { name: 'Main menu' })
@@ -243,7 +244,7 @@ test('Dashboard is the signed-in start page and the sidebar opens Create Require
   await expect(page.getByRole('heading', { name: 'Create Requirements' })).toBeVisible();
 });
 
-test('generated requirements fill the results card and keep Export right-aligned', async ({
+test('generated requirements fill the results card and keep Export left-aligned', async ({
   page,
 }, testInfo) => {
   await mockSignedIn(page);
@@ -281,7 +282,7 @@ test('generated requirements fill the results card and keep Export right-aligned
       const bounds = button.parentElement!.getBoundingClientRect();
       return { x: bounds.x, y: bounds.y, width: bounds.width };
     });
-    expect(Math.abs(footerBox.x + footerBox.width - buttonBox.x - buttonBox.width)).toBeLessThan(2);
+    expect(Math.abs(footerBox.x - buttonBox.x)).toBeLessThan(2);
     expect(footerBox.y - contentBox.y - contentBox.height).toBeGreaterThanOrEqual(19);
     expect(footerBox.y - contentBox.y - contentBox.height).toBeLessThanOrEqual(21);
     expect((await page.locator('#results').boundingBox())!.height).toBeLessThan(900);
@@ -364,4 +365,33 @@ test('saves requirement edits to CSV and discards cancelled changes', async ({ p
   await editor.getByLabel('Title', { exact: true }).fill('Restored task');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(content).toContainText('Task: Restored task');
+});
+
+
+test('warns before refresh and navigation and keeps content when cancelled', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.goto('/create');
+  await page.getByLabel('Project description').click();
+  await page.getByLabel('Project description').fill('Keep this source');
+  const reloadDialog = page.waitForEvent('dialog');
+  const reload = page.evaluate(() => window.location.reload());
+  const warning = await reloadDialog;
+  expect(warning.type()).toBe('beforeunload');
+  await warning.dismiss();
+  await reload;
+  await expect(page.getByLabel('Project description')).toHaveValue('Keep this source');
+
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  page.once('dialog', async (dialog) => {
+    expect(dialog.type()).toBe('confirm');
+    await dialog.dismiss();
+  });
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL('/create');
+  await expect(page.getByLabel('Project description')).toHaveValue('Keep this source');
+
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL('/');
 });

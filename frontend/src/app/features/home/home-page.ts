@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { API_URL, AuthService } from '../../core/services/auth.service';
@@ -54,6 +54,29 @@ export class HomePage {
   protected readonly pendingDeleteIndex = signal<number | null>(null);
   private readonly undoHistory = signal<RequirementRow[][]>([]);
   protected readonly canUndo = computed(() => this.undoHistory().length > 0);
+
+  private hasPageContent(): boolean {
+    return Boolean(
+      this.sourceText().trim() ||
+      this.selectedFiles().length ||
+      this.generatedSummary() ||
+      this.isGenerating() ||
+      this.draftRows() !== null,
+    );
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protected warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.hasPageContent()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
+
+  canLeavePage(): boolean {
+    return !this.hasPageContent() || window.confirm(
+      'Leave this page? Your source, generated requirements, and edits will be lost. Export your requirements before leaving.',
+    );
+  }
 
   private rememberDraft(): void {
     const rows = this.draftRows();
@@ -219,12 +242,17 @@ export class HomePage {
   }
 
   protected cancelEditing(dialog: HTMLDialogElement): void {
-    const snapshot = (rows: RequirementRow[]) => JSON.stringify(rows.map((row) => ({
-      type: row.type,
-      title: row.title,
-      description: row.description,
-      metrics: Object.entries(row.metrics).filter(([, value]) => value !== '').sort(),
-    })));
+    const snapshot = (rows: RequirementRow[]) =>
+      JSON.stringify(
+        rows.map((row) => ({
+          type: row.type,
+          title: row.title,
+          description: row.description,
+          metrics: Object.entries(row.metrics)
+            .filter(([, value]) => value !== '')
+            .sort(),
+        })),
+      );
     const draft = this.draftRows();
     if (draft === null) return;
     if (snapshot(draft) !== snapshot(this.requirementRows())) {
