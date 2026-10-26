@@ -11,14 +11,41 @@ export class GenerationHistoryService {
   private readonly logger = new Logger(GenerationHistoryService.name);
   constructor(private readonly repository: GenerationHistoryRepository) {}
 
-  async record(userId: string, title: string, sourceName: string, summary: string) {
+  async requireOwned(userId: string, id: string) {
+    let entry;
     try {
-      const entry = await this.repository.create(
-        userId,
-        title,
-        sourceName.slice(0, 255),
-        summary,
+      entry = await this.repository.findOwned(userId, id);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Unable to load generation history. Please try again.',
       );
+    }
+    if (!entry) throw new NotFoundException('Generation not found');
+  }
+
+  async record(
+    userId: string,
+    title: string,
+    sourceName: string,
+    summary: string,
+    generationId?: string,
+  ) {
+    try {
+      const entry = generationId
+        ? await this.repository.update(
+            userId,
+            generationId,
+            title,
+            sourceName.slice(0, 255),
+            summary,
+          )
+        : await this.repository.create(
+            userId,
+            title,
+            sourceName.slice(0, 255),
+            summary,
+          );
+      if (!entry) throw new Error('Generation unavailable');
       return { saved: true as const, entry };
     } catch {
       this.logger.error('Could not save Dashboard history');
@@ -28,6 +55,19 @@ export class GenerationHistoryService {
           'Requirements were generated, but the Dashboard entry could not be saved. Export your requirements before leaving this page.',
       };
     }
+  }
+
+  async detail(userId: string, id: string) {
+    let entry;
+    try {
+      entry = await this.repository.detail(userId, id);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Unable to load this generation. Please try again.',
+      );
+    }
+    if (!entry) throw new NotFoundException('Generation not found');
+    return entry;
   }
 
   async list(userId: string, page: number) {
@@ -43,17 +83,6 @@ export class GenerationHistoryService {
       throw new ServiceUnavailableException(
         'Unable to load generation history. Please try again.',
       );
-    }
-  }
-
-  async get(userId: string, id: string) {
-    try {
-      const entry = await this.repository.get(userId, id);
-      if (!entry) throw new NotFoundException('Generation not found');
-      return { summary: entry.summary };
-    } catch (error: unknown) {
-      if (error instanceof NotFoundException) throw error;
-      throw new ServiceUnavailableException('Unable to load this generation. Please try again.');
     }
   }
 }

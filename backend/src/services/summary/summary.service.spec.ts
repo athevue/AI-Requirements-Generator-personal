@@ -4,9 +4,11 @@ import { SummaryService } from './summary.service.js';
 describe('SummaryService OpenRouter', () => {
   const fetchMock = vi.fn();
   const record = vi.fn();
+  const requireOwned = vi.fn();
   function service() {
     return new SummaryService({
       record,
+      requireOwned,
     } as unknown as GenerationHistoryService);
   }
   beforeEach(() => {
@@ -15,6 +17,7 @@ describe('SummaryService OpenRouter', () => {
     vi.stubEnv('OPENROUTER_FALLBACK_MODEL', '');
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
+    requireOwned.mockReset().mockResolvedValue(undefined);
     record
       .mockReset()
       .mockResolvedValue({ saved: true, entry: { id: 'generation-1' } });
@@ -64,6 +67,7 @@ describe('SummaryService OpenRouter', () => {
       'Room Booking',
       'Text description',
       'Summary',
+      undefined,
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(body()).toMatchObject({
@@ -81,6 +85,48 @@ describe('SummaryService OpenRouter', () => {
         { role: 'user', content: 'Build an app' },
       ],
     });
+  });
+  it('checks ownership before generating and passes the ID to persistence', async () => {
+    succeed();
+    await service().summarize(
+      'Source',
+      'user-1',
+      'Text description',
+      'existing-id',
+    );
+    expect(requireOwned).toHaveBeenCalledWith('user-1', 'existing-id');
+    expect(record).toHaveBeenCalledWith(
+      'user-1',
+      'Room Booking',
+      'Text description',
+      'Summary',
+      'existing-id',
+    );
+    requireOwned.mockRejectedValueOnce(new Error('Generation not found'));
+    fetchMock.mockClear();
+    record.mockClear();
+    await expect(
+      service().summarize(
+        'Source',
+        'user-2',
+        'Text description',
+        'existing-id',
+      ),
+    ).rejects.toThrow('Generation not found');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+  it('does not update the saved generation after AI failure', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('Offline'));
+    await expect(
+      service().summarize(
+        'Source',
+        'user-1',
+        'Text description',
+        'existing-id',
+      ),
+    ).rejects.toThrow();
+    expect(record).not.toHaveBeenCalled();
   });
   it('uses configured models', async () => {
     vi.stubEnv('OPENROUTER_MODEL', 'primary');
@@ -100,6 +146,7 @@ describe('SummaryService OpenRouter', () => {
       'Room Booking',
       'source.pdf',
       'Summary',
+      undefined,
     );
     expect(body().messages[1].content[1]).toEqual({
       type: 'file',

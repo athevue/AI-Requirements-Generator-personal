@@ -3,7 +3,6 @@ import {
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Query,
   Req,
 } from '@nestjs/common';
@@ -13,6 +12,18 @@ import { GenerationHistoryService } from './generation-history.service.js';
 @Controller('generation-history')
 export class GenerationHistoryController {
   constructor(private readonly history: GenerationHistoryService) {}
+
+  @Get(':id')
+  detail(@Req() request: AuthedRequest, @Param('id') id: string) {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        id,
+      )
+    ) {
+      throw new BadRequestException('id must be a UUID');
+    }
+    return this.history.detail(request.userId, id);
+  }
 
   @Get()
   list(@Req() request: AuthedRequest, @Query('page') page = '1') {
@@ -24,10 +35,5 @@ export class GenerationHistoryController {
       throw new BadRequestException('page must be between 1 and 10000');
     }
     return this.history.list(request.userId, Number(page));
-  }
-
-  @Get(':id')
-  get(@Req() request: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string) {
-    return this.history.get(request.userId, id);
   }
 }

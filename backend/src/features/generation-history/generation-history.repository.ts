@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Database } from '../../database/database.types.js';
 import { generationHistory } from '../../database/schema/index.js';
 
@@ -8,10 +8,65 @@ import { generationHistory } from '../../database/schema/index.js';
 export class GenerationHistoryRepository {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
-  async create(userId: string, title: string, sourceName: string, summary: string) {
+  async create(
+    userId: string,
+    title: string,
+    sourceName: string,
+    summary: string,
+  ) {
     const [entry] = await this.db
       .insert(generationHistory)
       .values({ userId, title, sourceName, summary })
+      .returning({
+        id: generationHistory.id,
+        title: generationHistory.title,
+        sourceName: generationHistory.sourceName,
+        updatedAt: generationHistory.updatedAt,
+      });
+    return entry;
+  }
+
+  async findOwned(userId: string, id: string) {
+    const [entry] = await this.db
+      .select({ id: generationHistory.id })
+      .from(generationHistory)
+      .where(
+        and(eq(generationHistory.id, id), eq(generationHistory.userId, userId)),
+      )
+      .limit(1);
+    return entry;
+  }
+
+  async detail(userId: string, id: string) {
+    const [entry] = await this.db
+      .select({
+        id: generationHistory.id,
+        title: generationHistory.title,
+        sourceName: generationHistory.sourceName,
+        updatedAt: generationHistory.updatedAt,
+        summary: generationHistory.summary,
+      })
+      .from(generationHistory)
+      .where(
+        and(eq(generationHistory.id, id), eq(generationHistory.userId, userId)),
+      )
+      .limit(1);
+    return entry;
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    title: string,
+    sourceName: string,
+    summary: string,
+  ) {
+    const [entry] = await this.db
+      .update(generationHistory)
+      .set({ title, sourceName, summary, updatedAt: sql`clock_timestamp()` })
+      .where(
+        and(eq(generationHistory.id, id), eq(generationHistory.userId, userId)),
+      )
       .returning({
         id: generationHistory.id,
         title: generationHistory.title,
@@ -35,14 +90,5 @@ export class GenerationHistoryRepository {
       .orderBy(desc(generationHistory.updatedAt), desc(generationHistory.id))
       .limit(pageSize + 1)
       .offset((page - 1) * pageSize);
-  }
-
-  get(userId: string, id: string) {
-    return this.db
-      .select({ summary: generationHistory.summary })
-      .from(generationHistory)
-      .where(and(eq(generationHistory.userId, userId), eq(generationHistory.id, id)))
-      .limit(1)
-      .then(([entry]) => entry);
   }
 }
