@@ -63,6 +63,7 @@ describe('SummaryService OpenRouter', () => {
       'user-1',
       'Room Booking',
       'Text description',
+      'Summary',
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(body()).toMatchObject({
@@ -94,7 +95,12 @@ describe('SummaryService OpenRouter', () => {
     await expect(
       service().summarizePdf(pdf, 'user-1', 'source.pdf'),
     ).resolves.toMatchObject({ title: 'Room Booking', summary: 'Summary' });
-    expect(record).toHaveBeenCalledWith('user-1', 'Room Booking', 'source.pdf');
+    expect(record).toHaveBeenCalledWith(
+      'user-1',
+      'Room Booking',
+      'source.pdf',
+      'Summary',
+    );
     expect(body().messages[1].content[1]).toEqual({
       type: 'file',
       file: {

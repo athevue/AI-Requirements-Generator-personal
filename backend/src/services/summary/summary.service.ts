@@ -71,7 +71,12 @@ export class SummaryService {
     sourceName: string,
   ) {
     const generated = await this.generate(content);
-    const save = await this.history.record(userId, generated.title, sourceName);
+    const save = await this.history.record(
+      userId,
+      generated.title,
+      sourceName,
+      generated.summary,
+    );
     return { ...generated, ...save };
   }
   private async generate(

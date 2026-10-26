@@ -1,4 +1,4 @@
-import { index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users.js';
 
 // Dashboard metadata only; existing prototype generation tables are untouched.
@@ -11,6 +11,7 @@ export const generationHistory = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     title: varchar('title', { length: 160 }).notNull(),
     sourceName: varchar('source_name', { length: 255 }).notNull(),
+    summary: text('summary'),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

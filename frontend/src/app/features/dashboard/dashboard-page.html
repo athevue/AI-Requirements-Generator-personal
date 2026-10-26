@@ -90,12 +90,28 @@
                   <td class="px-3 py-4 text-right text-slate-500 lg:px-6">
                     <button
                       type="button"
-                      disabled
-                      title="Export from saved generations is not available yet"
-                      class="cursor-default rounded border border-line px-2 py-1 text-xs text-slate-500"
+                      (click)="export(entry)"
+                      [disabled]="!entry.hasSummary || exportingId() === entry.id"
+                      [title]="
+                        entry.hasSummary
+                          ? 'Export requirements to Azure DevOps CSV'
+                          : 'This saved generation does not include requirements to export'
+                      "
+                      class="rounded border border-line px-2 py-1 text-xs text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-default disabled:text-slate-400"
                     >
-                      Export
+                      {{
+                        !entry.hasSummary
+                          ? 'Unavailable'
+                          : exportingId() === entry.id
+                            ? 'Exporting…'
+                            : 'Export'
+                      }}
                     </button>
+                    @if (exportError()?.id === entry.id) {
+                      <p role="alert" class="mt-1 text-left text-xs text-red-700">
+                        {{ exportError()?.message }}
+                      </p>
+                    }
                   </td>
                 </tr>
               } @empty {
