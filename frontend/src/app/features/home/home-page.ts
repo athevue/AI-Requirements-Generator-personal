@@ -72,12 +72,6 @@ export class HomePage {
     event.returnValue = '';
   }
 
-  canLeavePage(): boolean {
-    return !this.hasPageContent() || window.confirm(
-      'Leave this page? Your source, generated requirements, and edits will be lost. Export your requirements before leaving.',
-    );
-  }
-
   private rememberDraft(): void {
     const rows = this.draftRows();
     if (rows !== null) {

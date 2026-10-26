@@ -7,31 +7,19 @@ describe('HomePage', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
   });
 
-  it('warns before losing page content and lets the user cancel navigation', () => {
+  it('warns on refresh only when the page contains work', () => {
     const page = TestBed.createComponent(HomePage).componentInstance;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    try {
-      const emptyEvent = new Event('beforeunload', { cancelable: true });
-      page['warnBeforeUnload'](emptyEvent as BeforeUnloadEvent);
-      expect(emptyEvent.defaultPrevented).toBe(false);
-      expect(page.canLeavePage()).toBe(true);
-      expect(confirm).not.toHaveBeenCalled();
-
-      page['sourceText'].set('Build a booking app');
+    const warningShown = () => {
       const event = new Event('beforeunload', { cancelable: true });
       page['warnBeforeUnload'](event as BeforeUnloadEvent);
-      expect(event.defaultPrevented).toBe(true);
-      expect(page.canLeavePage()).toBe(false);
-      confirm.mockReturnValue(true);
-      expect(page.canLeavePage()).toBe(true);
-
-      page['sourceText'].set('');
-      page['generatedSummary'].set('Feature: Booking - Reserve rooms');
-      expect(page.canLeavePage()).toBe(true);
-      expect(confirm).toHaveBeenCalledTimes(3);
-    } finally {
-      confirm.mockRestore();
-    }
+      return event.defaultPrevented;
+    };
+    expect(warningShown()).toBe(false);
+    page['sourceText'].set('Build a booking app');
+    expect(warningShown()).toBe(true);
+    page['sourceText'].set('');
+    page['generatedSummary'].set('Feature: Booking - Reserve rooms');
+    expect(warningShown()).toBe(true);
   });
 
   it('displays generated estimates on entering edit mode and restores them on undo', async () => {

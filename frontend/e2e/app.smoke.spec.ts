@@ -81,7 +81,6 @@ test('successful generation appears in Dashboard history after refresh', async (
   await page.getByRole('button', { name: 'Export to Azure DevOps CSV' }).click();
   const download = await downloadEvent;
   expect(download.suggestedFilename()).toBe('room-search-requirements.csv');
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page
     .getByRole('navigation', { name: 'Main menu' })
@@ -368,7 +367,7 @@ test('saves requirement edits to CSV and discards cancelled changes', async ({ p
 });
 
 
-test('warns before refresh and navigation and keeps content when cancelled', async ({ page }) => {
+test('warns before refresh but allows Dashboard navigation without a warning', async ({ page }) => {
   await mockSignedIn(page);
   await page.goto('/create');
   await page.getByLabel('Project description').click();
@@ -382,16 +381,12 @@ test('warns before refresh and navigation and keeps content when cancelled', asy
   await expect(page.getByLabel('Project description')).toHaveValue('Keep this source');
 
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  page.once('dialog', async (dialog) => {
-    expect(dialog.type()).toBe('confirm');
+  const unexpectedDialogs: string[] = [];
+  page.on('dialog', async (dialog) => {
+    unexpectedDialogs.push(dialog.type());
     await dialog.dismiss();
   });
   await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Dashboard' }).click();
-  await expect(page).toHaveURL('/create');
-  await expect(page.getByLabel('Project description')).toHaveValue('Keep this source');
-
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Dashboard' }).click();
   await expect(page).toHaveURL('/');
+  expect(unexpectedDialogs).toEqual([]);
 });
