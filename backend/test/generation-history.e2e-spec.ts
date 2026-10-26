@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -35,11 +35,9 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
     const schema = `history_test_${randomUUID().replaceAll('-', '')}`;
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET LOCAL search_path TO "${schema}"`);
-    for (const name of [
-      '20260927232528_create_users',
-      '20261011021821_drop_username',
-      '20261017205147_dashboard_history',
-    ]) {
+    // Every migration, oldest first, so new ones are picked up automatically
+    const migrations = new URL('../drizzle/', import.meta.url);
+    for (const name of readdirSync(migrations).sort()) {
       const sql = readFileSync(
         new URL(`../drizzle/${name}/migration.sql`, import.meta.url),
         'utf8',
@@ -110,14 +108,32 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
         .get('/generation-history')
         .set('Cookie', cookie)
         .expect(200);
-      expect(history.body.items).toEqual([result.body.entry]);
+      expect(history.body.items).toEqual([
+        expect.objectContaining({ ...result.body.entry, hasSummary: true }),
+      ]);
     }
+    const detail = await request(app!.getHttpServer())
+      .get(`/generation-history/${result.body.entry.id}`)
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(detail.body).toEqual({ summary: '- Feature: Search - Find rooms' });
+    await request(app!.getHttpServer())
+      .get(`/generation-history/${result.body.entry.id}`)
+      .set('Cookie', otherCookie)
+      .expect(404);
+    await request(app!.getHttpServer())
+      .get('/generation-history/not-a-uuid')
+      .set('Cookie', cookie)
+      .expect(400);
     const other = await request(app!.getHttpServer())
       .get('/generation-history')
       .set('Cookie', otherCookie)
       .expect(200);
     expect(other.body.items).toEqual([]);
     await request(app!.getHttpServer()).get('/generation-history').expect(401);
+    await request(app!.getHttpServer())
+      .get(`/generation-history/${result.body.entry.id}`)
+      .expect(401);
     await request(app!.getHttpServer())
       .get('/generation-history?page=0')
       .set('Cookie', cookie)
@@ -153,6 +169,7 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
       .expect(200);
     expect(first.body.items).toHaveLength(25);
     expect(first.body.items[0].title).toBe('Item 26');
+    expect(first.body.items[0].hasSummary).toBe(false);
     expect(first.body.hasMore).toBe(true);
     expect(
       second.body.items.map((entry: { title: string }) => entry.title),

@@ -72,6 +72,10 @@ describe('AppController (e2e)', () => {
       .expect(401);
   });
 
+  it('/admin/users (GET) needs a login', () => {
+    return request(app.getHttpServer()).get('/admin/users').expect(401);
+  });
+
   afterEach(async () => {
     await app.close();
     vi.unstubAllEnvs();

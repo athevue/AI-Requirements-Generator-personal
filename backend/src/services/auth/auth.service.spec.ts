@@ -13,6 +13,7 @@ describe('AuthService', () => {
     email: 'warif@example.com',
     passwordHash,
     role: 'user',
+    deletedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   });

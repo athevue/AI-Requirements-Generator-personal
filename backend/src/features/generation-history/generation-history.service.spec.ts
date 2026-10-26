@@ -4,7 +4,7 @@ import type { GenerationHistoryRepository } from './generation-history.repositor
 import type { AuthedRequest } from '../../services/auth/auth.guard.js';
 
 describe('Generation history boundaries', () => {
-  const repository = { create: vi.fn(), list: vi.fn() };
+  const repository = { create: vi.fn(), list: vi.fn(), get: vi.fn() };
   const service = new GenerationHistoryService(
     repository as unknown as GenerationHistoryRepository,
   );
@@ -31,13 +31,31 @@ describe('Generation history boundaries', () => {
   it('reports save failures without claiming a Dashboard entry exists', async () => {
     repository.create.mockRejectedValue(new Error('Database down'));
     expect(
-      await service.record('user-1', 'Booking', 'Description'),
+      await service.record('user-1', 'Booking', 'Description', '- Feature: Booking'),
     ).toMatchObject({ saved: false, saveError: expect.any(String) });
   });
   it('maps database read failures to a retryable error', async () => {
     repository.list.mockRejectedValue(new Error('Database down'));
     await expect(service.list('user-1', 1)).rejects.toThrow(
       'Unable to load generation history',
+    );
+  });
+  it('returns only the saved summary for the requested user-scoped entry', async () => {
+    repository.get.mockResolvedValue({ summary: '- Feature: Booking' });
+    await expect(service.get('user-1', 'entry-1')).resolves.toEqual({
+      summary: '- Feature: Booking',
+    });
+    expect(repository.get).toHaveBeenCalledWith('user-1', 'entry-1');
+  });
+  it('reports missing or legacy summaries appropriately', async () => {
+    repository.get.mockResolvedValueOnce(undefined).mockResolvedValueOnce({ summary: null });
+    await expect(service.get('user-1', 'missing')).rejects.toThrow('Generation not found');
+    await expect(service.get('user-1', 'legacy')).resolves.toEqual({ summary: null });
+  });
+  it('maps summary read failures to a retryable error', async () => {
+    repository.get.mockRejectedValue(new Error('Database down'));
+    await expect(service.get('user-1', 'entry-1')).rejects.toThrow(
+      'Unable to load this generation',
     );
   });
 });

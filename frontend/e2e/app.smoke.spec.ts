@@ -92,7 +92,7 @@ test('successful generation appears in Dashboard history after refresh', async (
   await expect(page.getByRole('cell', { name: 'Room Booking', exact: true })).toBeVisible();
   await expect(page.locator('time')).toHaveAttribute('datetime', entry.updatedAt);
   await expect(page.getByRole('cell', { name: 'Text description', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Unavailable', exact: true })).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath('dashboard-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.screenshot({ path: testInfo.outputPath('dashboard-mobile.png'), fullPage: true });
@@ -353,6 +353,9 @@ test('saves requirement edits to CSV and discards cancelled changes', async ({ p
   expect(csv).toContain('"Room ""booking"", updated"');
   expect(csv).toContain('"Reserve rooms\nwith approval","1","8"');
   expect(csv).toContain('"Product Backlog Item","","Approve booking"');
+  expect(csv).toContain(
+    '"Product Backlog Item","","Approve booking","","Approve room reservations.","","","","",""',
+  );
   expect(csv).not.toContain('Old task');
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
