@@ -375,7 +375,7 @@
           <p role="status" class="my-3 text-sm text-slate-500">{{ editStatus() }}</p>
         }
         @if (generatedSummary() && !isGenerating() && draftRows() === null) {
-          <div class="mt-5 flex shrink-0 flex-wrap justify-between gap-3 border-t border-line pt-5">
+          <div class="mt-5 flex shrink-0 flex-wrap gap-3 border-t border-line pt-5">
             <button
               type="button"
               (click)="exportCsv()"
