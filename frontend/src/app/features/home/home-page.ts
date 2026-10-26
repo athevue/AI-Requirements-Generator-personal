@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { API_URL, AuthService } from '../../core/services/auth.service';
 import { FileUpload } from './file-upload/file-upload';
 
@@ -12,8 +13,16 @@ const METRIC_COLUMNS = [
   'Remaining Work',
 ];
 
+interface RequirementRow {
+  type: string;
+  label: string;
+  title: string;
+  description: string;
+  metrics: Record<string, string>;
+}
+
 @Component({
-  imports: [FileUpload],
+  imports: [FileUpload, FormsModule],
   selector: 'app-home-page',
   templateUrl: './home-page.html',
 })
@@ -37,11 +46,36 @@ export class HomePage {
   protected readonly isGenerating = signal(false);
   protected readonly generatedSummary = signal('');
   protected readonly generationError = signal('');
+  private readonly savedRows = signal<RequirementRow[] | null>(null);
+  protected readonly draftRows = signal<RequirementRow[] | null>(null);
+  protected readonly editError = signal('');
+  protected readonly editStatus = signal('');
+  protected readonly pendingDeleteIndex = signal<number | null>(null);
+  private readonly undoHistory = signal<RequirementRow[][]>([]);
+  protected readonly canUndo = computed(() => this.undoHistory().length > 0);
+
+  private rememberDraft(): void {
+    const rows = this.draftRows();
+    if (rows !== null) {
+      this.undoHistory.update((history) => [...history.slice(-99), rows]);
+    }
+  }
+
+  protected undoEdit(): void {
+    const history = this.undoHistory();
+    if (this.draftRows() === null || history.length === 0) return;
+    this.draftRows.set(history[history.length - 1]);
+    this.undoHistory.set(history.slice(0, -1));
+    this.editError.set('');
+    this.editStatus.set('Last change undone.');
+  }
 
   // Turn each line of the summary into a row for the results panel
   protected readonly requirementRows = computed(() => {
+    const saved = this.savedRows();
+    if (saved !== null) return saved;
     const lines = this.generatedSummary().split(/\r?\n/);
-    const rows = [];
+    const rows: RequirementRow[] = [];
     const metricNames = METRIC_COLUMNS;
     for (const line of lines) {
       const text = line.trim();
@@ -100,6 +134,167 @@ export class HomePage {
 
     return rows;
   });
+
+  protected startEditing(): void {
+    this.undoHistory.set([]);
+    this.draftRows.set(
+      this.requirementRows().map((row) => ({ ...row, metrics: { ...row.metrics } })),
+    );
+    this.editError.set('');
+    this.editStatus.set('');
+  }
+
+  protected updateDraft(
+    index: number,
+    field: 'type' | 'title' | 'description',
+    value: string,
+  ): void {
+    if (this.draftRows()?.[index]?.[field] === value) return;
+    this.rememberDraft();
+    this.draftRows.update(
+      (rows) => rows?.map((row, i) => (i === index ? { ...row, [field]: value } : row)) ?? null,
+    );
+    this.editError.set('');
+  }
+
+  protected updateMetric(index: number, name: string, value: string): void {
+    if (this.draftRows()?.[index]?.metrics[name] === value) return;
+    this.rememberDraft();
+    this.draftRows.update(
+      (rows) =>
+        rows?.map((row, i) =>
+          i === index ? { ...row, metrics: { ...row.metrics, [name]: value } } : row,
+        ) ?? null,
+    );
+    this.editError.set('');
+  }
+
+  protected editableMetrics(type: string): string[] {
+    if (type === 'text') return [];
+    return type === 'task'
+      ? ['Priority', 'Remaining Work']
+      : ['Priority', 'Effort', 'Business Value', 'Time Criticality'];
+  }
+
+  protected metricOptions(name: string, current = ''): string[] {
+    const values =
+      name === 'Priority'
+        ? [1, 2, 3, 4]
+        : name === 'Effort'
+          ? [1, 2, 3, 5, 8, 13, 21]
+          : name === 'Remaining Work'
+            ? Array.from({ length: 169 }, (_, i) => i)
+            : Array.from({ length: 100 }, (_, i) => i + 1);
+    const options = values.map(String);
+    // Preserve a generated estimate outside the usual choices until the user changes it.
+    return current && !options.includes(current) ? [current, ...options] : options;
+  }
+
+  protected addRequirement(): void {
+    this.rememberDraft();
+    this.draftRows.update((rows) => [
+      ...(rows ?? []),
+      { type: 'task', label: 'Task', title: '', description: '', metrics: {} },
+    ]);
+    this.editError.set('');
+  }
+
+  protected requestDelete(index: number, dialog: HTMLDialogElement): void {
+    this.pendingDeleteIndex.set(index);
+    dialog.showModal();
+  }
+
+  protected confirmDelete(): void {
+    const index = this.pendingDeleteIndex();
+    if (index === null) return;
+    this.deleteRequirement(index);
+    this.pendingDeleteIndex.set(null);
+  }
+
+  protected deleteRequirement(index: number): void {
+    this.rememberDraft();
+    this.draftRows.update((rows) => rows?.filter((_, i) => i !== index) ?? null);
+    this.editError.set('');
+  }
+
+  protected cancelEditing(dialog: HTMLDialogElement): void {
+    const snapshot = (rows: RequirementRow[]) => JSON.stringify(rows.map((row) => ({
+      type: row.type,
+      title: row.title,
+      description: row.description,
+      metrics: Object.entries(row.metrics).filter(([, value]) => value !== '').sort(),
+    })));
+    const draft = this.draftRows();
+    if (draft === null) return;
+    if (snapshot(draft) !== snapshot(this.requirementRows())) {
+      dialog.showModal();
+      return;
+    }
+    this.discardEdits();
+  }
+
+  protected discardEdits(): void {
+    this.draftRows.set(null);
+    this.undoHistory.set([]);
+    this.editError.set('');
+    this.editStatus.set('Changes discarded.');
+  }
+
+  protected saveEdits(): void {
+    const rows = this.draftRows();
+    if (rows === null) return;
+    for (const [index, row] of rows.entries()) {
+      if (!(row.type === 'text' ? row.description : row.title).trim()) {
+        this.editError.set(`Item ${index + 1}: enter ${row.type === 'text' ? 'text' : 'a title'}.`);
+        return;
+      }
+      for (const name of this.editableMetrics(row.type)) {
+        const value = row.metrics[name]?.trim();
+        if (!value) continue;
+        const number = Number(value);
+        const valid =
+          /^\d+$/.test(value) &&
+          Number.isSafeInteger(number) &&
+          (name === 'Priority'
+            ? number >= 1 && number <= 4
+            : name === 'Effort'
+              ? [1, 2, 3, 5, 8, 13, 21].includes(number)
+              : name === 'Remaining Work'
+                ? number >= 0
+                : number >= 1 && number <= 100);
+        if (!valid) {
+          this.editError.set(
+            `Item ${index + 1}: check ${name}. Use the values shown below the fields.`,
+          );
+          return;
+        }
+      }
+    }
+    const labels: Record<string, string> = {
+      feature: 'Feature',
+      'backlog item': 'Backlog item',
+      task: 'Task',
+      text: '',
+    };
+    this.savedRows.set(
+      rows.map((row) => ({
+        ...row,
+        label: labels[row.type],
+        title: row.title.trim(),
+        description: row.description.trim(),
+        metrics: Object.fromEntries(
+          this.editableMetrics(row.type)
+            .filter((name) => row.metrics[name]?.trim())
+            .map((name) => [name, row.metrics[name].trim()]),
+        ),
+      })),
+    );
+    this.draftRows.set(null);
+    this.undoHistory.set([]);
+    this.editError.set('');
+    this.generationError.set('');
+    this.editStatus.set('Changes saved. CSV exports include your edits.');
+  }
 
   protected metricSummary(metrics: Record<string, string>): string {
     return METRIC_COLUMNS.filter((name) => metrics[name])
@@ -164,7 +359,7 @@ export class HomePage {
 
   // Generate requirements method
   protected async generateRequirements(): Promise<void> {
-    if (this.isGenerating()) return;
+    if (this.isGenerating() || this.draftRows() !== null) return;
 
     this.generationError.set('');
 
@@ -200,6 +395,8 @@ export class HomePage {
     }
 
     this.isGenerating.set(true);
+    this.savedRows.set(null);
+    this.editStatus.set('');
     this.generatedSummary.set('');
 
     // POSTing a request to the backend via summary endpoint
