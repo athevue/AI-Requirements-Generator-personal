@@ -6,7 +6,7 @@ export const API_URL = 'http://localhost:3000';
 export interface AuthUser {
   id: string;
   email: string;
-  role: 'user' | 'admin';
+  role: 'user' | 'admin' | 'root';
 }
 
 // An error from the backend. `field` names the form box it belongs to

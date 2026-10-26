@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -35,12 +35,9 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
     const schema = `history_test_${randomUUID().replaceAll('-', '')}`;
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET LOCAL search_path TO "${schema}"`);
-    for (const name of [
-      '20260927232528_create_users',
-      '20261011021821_drop_username',
-      '20261017205147_dashboard_history',
-      '20261024194214_misty_dagger',
-    ]) {
+    // Every migration, oldest first, so new ones are picked up automatically
+    const migrations = new URL('../drizzle/', import.meta.url);
+    for (const name of readdirSync(migrations).sort()) {
       const sql = readFileSync(
         new URL(`../drizzle/${name}/migration.sql`, import.meta.url),
         'utf8',

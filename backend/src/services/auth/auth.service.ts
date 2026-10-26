@@ -64,7 +64,11 @@ export class AuthService {
 
     // Same message whether the account is missing or the password is wrong
     // so the form can't be used to find out which emails are registered
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    if (
+      !user ||
+      user.deletedAt ||
+      !(await bcrypt.compare(password, user.passwordHash))
+    ) {
       throw new UnauthorizedException('Invalid email or password');
     }
     return toPublicUser(user);
@@ -73,7 +77,7 @@ export class AuthService {
   // The signed-in user, for restoring the session when the page reloads
   async me(userId: string): Promise<PublicUser> {
     const user = await this.users.findById(userId);
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw new UnauthorizedException('Please log in to continue');
     }
     return toPublicUser(user);

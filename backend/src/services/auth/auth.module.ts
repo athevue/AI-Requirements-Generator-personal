@@ -29,5 +29,7 @@ import { UsersRepository } from './users.repository.js';
     // Every route in the app needs a login unless it's marked @Public()
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
+  // The admin module reuses the users table code
+  exports: [UsersRepository],
 })
 export class AuthModule {}

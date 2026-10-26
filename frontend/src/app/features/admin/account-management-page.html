@@ -1,0 +1,126 @@
+<section class="border-b border-line bg-white" aria-labelledby="page-heading">
+  <div class="mx-auto max-w-[1440px] px-5 py-4 sm:px-8">
+    <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">Account Management</h1>
+  </div>
+</section>
+
+<main class="mx-auto max-w-[1440px] px-5 pb-12 pt-6 sm:px-8">
+  <section aria-labelledby="accounts-heading" class="rounded-md border border-line bg-white">
+    <div class="flex min-h-[60px] items-center border-b border-line px-5 sm:px-6">
+      <h2 id="accounts-heading" class="text-lg font-normal text-ink sm:text-xl">Accounts</h2>
+    </div>
+
+    <div class="px-5 py-6 sm:px-6">
+      @if (notice()) {
+        <p role="status" class="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-800">
+          {{ notice() }}
+        </p>
+      }
+      @if (actionError()) {
+        <p role="alert" class="mb-4 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
+          {{ actionError() }}
+        </p>
+      }
+
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[640px] table-fixed border-t-2 border-accent text-left text-sm">
+          <caption class="sr-only">
+            Accounts
+          </caption>
+          <colgroup>
+            <col class="w-[40%]" />
+            <col class="w-[14%]" />
+            <col class="w-[18%]" />
+            <col class="w-[28%]" />
+          </colgroup>
+          <thead class="border-b border-line bg-white text-xs font-normal uppercase text-slate-500">
+            <tr>
+              <th scope="col" class="px-3 py-3 lg:px-6">Email / username</th>
+              <th scope="col" class="px-3 py-3 lg:px-5">Role</th>
+              <th scope="col" class="px-3 py-3 lg:px-5">Created</th>
+              <th scope="col" class="px-3 py-3 text-right lg:px-6">Actions</th>
+            </tr>
+          </thead>
+          <tbody [attr.aria-busy]="loading()">
+            @if (loading() && accounts().length === 0) {
+              <tr>
+                <td colspan="4" class="px-3 py-8 text-slate-500 lg:px-6" role="status">
+                  Loading accounts…
+                </td>
+              </tr>
+            } @else if (loadError()) {
+              <tr>
+                <td colspan="4" class="px-3 py-8 lg:px-6" role="alert">
+                  <span class="text-red-700">{{ loadError() }}</span>
+                  <button
+                    type="button"
+                    class="ml-3 font-semibold text-link hover:underline"
+                    (click)="load()"
+                  >
+                    Retry
+                  </button>
+                </td>
+              </tr>
+            } @else {
+              @for (account of accounts(); track account.id) {
+                <tr class="border-b border-line last:border-b-0">
+                  <td class="truncate px-3 py-3 text-ink lg:px-6">
+                    {{ account.email }}
+                    @if (account.id === me()?.id) {
+                      <span class="text-slate-500">(you)</span>
+                    }
+                  </td>
+                  <td class="px-3 py-3 lg:px-5">{{ roleLabels[account.role] }}</td>
+                  <td class="px-3 py-3 text-slate-600 lg:px-5">
+                    {{ account.createdAt | date: 'mediumDate' }}
+                  </td>
+                  <td class="px-3 py-3 text-right lg:px-6">
+                    <div class="flex flex-wrap justify-end gap-3">
+                      @if (canPromote(account)) {
+                        <button
+                          type="button"
+                          class="font-semibold text-link hover:underline disabled:opacity-50"
+                          [disabled]="busyId() !== ''"
+                          (click)="promote(account)"
+                        >
+                          Make admin
+                        </button>
+                      }
+                      @if (canRemoveAdmin(account)) {
+                        <button
+                          type="button"
+                          class="font-semibold text-link hover:underline disabled:opacity-50"
+                          [disabled]="busyId() !== ''"
+                          (click)="removeAdmin(account)"
+                        >
+                          Remove admin
+                        </button>
+                      }
+                      @if (canDelete(account)) {
+                        <button
+                          type="button"
+                          class="font-semibold text-red-700 hover:underline disabled:opacity-50"
+                          [disabled]="busyId() !== ''"
+                          (click)="remove(account)"
+                        >
+                          Delete
+                        </button>
+                      }
+                      @if (account.role === 'root') {
+                        <span class="text-slate-500">Protected</span>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="px-3 py-8 text-slate-500 lg:px-6">No accounts found.</td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
