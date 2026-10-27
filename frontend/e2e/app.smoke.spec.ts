@@ -493,3 +493,28 @@ test('browser Back asks before leaving Create Requirements and cancellation pres
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
 });
+
+test('accepts 20,000 words without character truncation and rejects one extra word', async ({ page }) => {
+  await mockSignedIn(page);
+  const submittedText: string[] = [];
+  await page.route('http://localhost:3000/summary', async (route) => {
+    const body = route.request().postDataBuffer()!.toString('utf8');
+    submittedText.push(body);
+    await route.fulfill({ json: { summary: 'Feature: Booking - Reserve rooms', saved: true } });
+  });
+  await page.goto('/create');
+  const input = page.getByLabel('Project description');
+  await input.fill('requirement '.repeat(20_001));
+  await expect(page.locator('#source-count')).toHaveText('20,001 / 20,000 words');
+  await page.getByRole('button', { name: 'Generate requirements', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('20,000 words');
+  expect(submittedText).toHaveLength(0);
+
+  const text = 'requirement '.repeat(20_000).trim();
+  await input.fill(text);
+  await expect(page.locator('#source-count')).toHaveText('20,000 / 20,000 words');
+  await page.getByRole('button', { name: 'Generate requirements', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Feature: Booking', exact: true })).toBeVisible();
+  expect(submittedText).toHaveLength(1);
+  expect(submittedText[0]).toContain(text);
+});

@@ -56,7 +56,6 @@
             >
             <textarea
               id="source-text"
-              maxlength="20000"
               aria-describedby="source-hint source-count"
               class="min-h-16 h-16 w-full resize-none md:h-auto md:flex-1 rounded-md border border-line bg-white px-4 py-3 text-sm leading-6 text-ink placeholder:text-slate-400 focus:border-link focus:outline-none"
               placeholder="Describe the software you want to build, its users, and what it should do..."
@@ -68,7 +67,7 @@
                 Enter or paste your project details here.
               </p>
               <p id="source-count" class="ml-auto tabular-nums">
-                {{ sourceText().length.toLocaleString('en-US') }} / 20,000 characters
+                {{ sourceWordCount().toLocaleString('en-US') }} / 20,000 words
               </p>
             </div>
           </div>

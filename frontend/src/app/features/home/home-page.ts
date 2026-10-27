@@ -44,6 +44,7 @@ export class HomePage {
 
   // Signals for generating requirements
   protected readonly sourceText = signal('');
+  protected readonly sourceWordCount = computed(() => this.sourceText().match(/\S+/g)?.length ?? 0);
   protected readonly isGenerating = signal(false);
   protected readonly generatedSummary = signal('');
   protected readonly saveError = signal('');
@@ -290,9 +291,10 @@ export class HomePage {
     const text = this.sourceText().trim();
     const files = this.selectedFiles();
 
-    // Text input must be 20k or less
-    if (text.length > 20_000) {
-      this.generationError.set('Keep your description to 20,000 characters or less.');
+    if (this.sourceWordCount() > 20_000) {
+      this.generationError.set(
+        `Your description contains ${this.sourceWordCount().toLocaleString('en-US')} words. The limit is 20,000 words.`,
+      );
       return;
     }
 

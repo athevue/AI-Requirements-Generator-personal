@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { PDFParse } from 'pdf-parse';
+import mammoth from 'mammoth';
 import { SummaryController } from './summary.controller.js';
 import { SummaryService } from './summary.service.js';
 import type { AuthedRequest } from '../auth/auth.guard.js';
@@ -16,6 +17,39 @@ describe('SummaryController uploads', () => {
 
   // Clear previous calls so each test runs independently
   beforeEach(() => vi.clearAllMocks());
+
+  it.each(['typed text', 'TXT upload', 'DOCX upload'])(
+    'accepts a 20,000-word transcript from %s even when over 20,000 characters',
+    async (source) => {
+      const text = `  ${Array.from({ length: 20_000 }, () => 'transcript').join('\n\t ')}  `;
+      const extraction = vi.spyOn(mammoth, 'extractRawText').mockResolvedValue({ value: text, messages: [] });
+      try {
+        const filename = source === 'DOCX upload' ? 'meeting.docx' : 'meeting.txt';
+        await controller.summarize(
+          request,
+          source === 'typed text' ? text : undefined,
+          source === 'typed text' ? undefined : { originalname: filename, buffer: Buffer.from(text) },
+        );
+        expect(summarize).toHaveBeenCalledWith(text.trim(), 'user-1', source === 'typed text' ? undefined : filename, undefined);
+      } finally {
+        extraction.mockRestore();
+      }
+    },
+  );
+
+  it('reports the extracted DOCX word count when the limit is exceeded', async () => {
+    const extraction = vi.spyOn(mammoth, 'extractRawText').mockResolvedValue({
+      value: 'word '.repeat(20_001), messages: [],
+    });
+    try {
+      await expect(controller.summarize(request, undefined, {
+        originalname: 'meeting.docx', buffer: Buffer.from('document'),
+      })).rejects.toThrow('The uploaded document contains 20,001 words. The limit is 20,000 words.');
+      expect(summarize).not.toHaveBeenCalled();
+    } finally {
+      extraction.mockRestore();
+    }
+  });
 
   // Check that invalid files are rejected before reaching Gemini
   it('decodes TXT and summarizes its contents', async () => {
@@ -58,7 +92,7 @@ describe('SummaryController uploads', () => {
   });
   it.each([
     ['', 'no extractable text'],
-    ['a'.repeat(20_001), '20,000 characters'],
+    ['word '.repeat(20_001), '20,000 words'],
   ])('rejects unusable extracted PDF text', async (text, message) => {
     const extraction = vi
       .spyOn(PDFParse.prototype, 'getText')
@@ -139,7 +173,7 @@ describe('SummaryController uploads', () => {
     ['notes.exe', Buffer.from('content')],
     ['notes.txt', Buffer.alloc(0)],
     ['notes.txt', Buffer.from([255])],
-    ['notes.txt', Buffer.from('a'.repeat(20_001))],
+    ['notes.txt', Buffer.from('word '.repeat(20_001))],
   ])(
     'rejects invalid upload %s before calling Gemini',
     async (originalname, buffer) => {

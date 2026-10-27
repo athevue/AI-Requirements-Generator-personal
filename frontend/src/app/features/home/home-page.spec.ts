@@ -7,6 +7,26 @@ describe('HomePage', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
   });
 
+  it('accepts 20,000 whitespace-separated words and rejects larger descriptions', async () => {
+    const page = TestBed.createComponent(HomePage).componentInstance;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ summary: 'Feature: Booking - Reserve rooms' })),
+    );
+    try {
+      page['sourceText'].set('  one\n\ttwo   three  ');
+      expect(page['sourceWordCount']()).toBe(3);
+      page['sourceText'].set('transcript '.repeat(20_001));
+      await page['generateRequirements']();
+      expect(page['generationError']()).toContain('20,001 words');
+      expect(fetchMock).not.toHaveBeenCalled();
+      page['sourceText'].set('transcript '.repeat(20_000));
+      await page['generateRequirements']();
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it('requires an explicit type, title, and nonblank description for added requirements', () => {
     const page = TestBed.createComponent(HomePage).componentInstance;
     page['generatedSummary'].set('Feature: Booking - Reserve rooms');

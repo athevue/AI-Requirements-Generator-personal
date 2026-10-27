@@ -21,7 +21,12 @@ export class SummaryController {
   @UseInterceptors(
     // Accepts one file up to 10 MB and text plus an optional generation ID
     FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 2 },
+      limits: {
+        fileSize: 10 * 1024 * 1024,
+        fieldSize: 10 * 1024 * 1024,
+        files: 1,
+        fields: 2,
+      },
     }),
   )
   async summarize(
@@ -94,8 +99,12 @@ export class SummaryController {
       throw new BadRequestException('Text must be a non-empty string');
     }
 
-    if (text.length > 20_000) {
-      throw new BadRequestException('Text must be 20,000 characters or less');
+    const wordCount = text.match(/\S+/g)?.length ?? 0;
+    if (wordCount > 20_000) {
+      const source = file ? 'The uploaded document contains' : 'Your description contains';
+      throw new BadRequestException(
+        `${source} ${wordCount.toLocaleString('en-US')} words. The limit is 20,000 words.`,
+      );
     }
 
     // Returning generated summary as JSON for the frontend to fetch
