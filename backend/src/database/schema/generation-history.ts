@@ -1,7 +1,14 @@
-import { index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { users } from './users.js';
 
-// Dashboard metadata only; existing prototype generation tables are untouched.
+// Null summaries identify older metadata-only history; prototype tables stay untouched.
 export const generationHistory = pgTable(
   'generation_history',
   {

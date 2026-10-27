@@ -19,16 +19,26 @@ export class SummaryController {
 
   @Post()
   @UseInterceptors(
-    // Accepts one file up to 10 MB and one text field
+    // Accepts one file up to 10 MB and text plus an optional generation ID
     FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1 },
+      limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 2 },
     }),
   )
   async summarize(
     @Req() request: AuthedRequest,
     @Body('text') text: unknown,
     @UploadedFile() file?: { originalname: string; buffer: Buffer },
+    @Body('generationId') generationId?: unknown,
   ) {
+    if (
+      generationId !== undefined &&
+      (typeof generationId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          generationId,
+        ))
+    ) {
+      throw new BadRequestException('generationId must be a UUID');
+    }
     if (file) {
       // Use one input source per request
       if (text !== undefined && text !== '') {
@@ -93,6 +103,7 @@ export class SummaryController {
       text.trim(),
       request.userId,
       file?.originalname,
+      generationId,
     );
   }
 }

@@ -25,7 +25,12 @@ describe('SummaryController uploads', () => {
         buffer: Buffer.from(' Notes '),
       }),
     ).toEqual({ summary: 'Text summary' });
-    expect(summarize).toHaveBeenCalledWith('Notes', 'user-1', 'notes.txt');
+    expect(summarize).toHaveBeenCalledWith(
+      'Notes',
+      'user-1',
+      'notes.txt',
+      undefined,
+    );
   });
   it('extracts the sample PDF locally and sends only text to AI', async () => {
     const buffer = readFileSync(
@@ -43,7 +48,12 @@ describe('SummaryController uploads', () => {
     const text = summarize.mock.calls[0][0];
     expect(text).toMatch(/study/i);
     expect(text.length).toBeGreaterThan(100);
-    expect(summarize).toHaveBeenCalledWith(text, 'user-1', 'notes.pdf');
+    expect(summarize).toHaveBeenCalledWith(
+      text,
+      'user-1',
+      'notes.pdf',
+      undefined,
+    );
     expect(summarizePdf).not.toHaveBeenCalled();
   });
   it.each([
@@ -83,6 +93,40 @@ describe('SummaryController uploads', () => {
       'Users can create scenarios.\n\nScenario names must be unique.',
       'user-1',
       'requirements.DOCX',
+      undefined,
+    );
+    expect(summarizePdf).not.toHaveBeenCalled();
+  });
+  it.each(['bad-id', '', ['00000000-0000-0000-0000-000000000000'], 42])(
+    'rejects invalid generation IDs',
+    async (id) => {
+      await expect(
+        controller.summarize(request, 'Source', undefined, id),
+      ).rejects.toThrow('generationId must be a UUID');
+      expect(summarize).not.toHaveBeenCalled();
+    },
+  );
+  it('passes the existing generation ID for text and PDF input', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    await controller.summarize(request, 'Source', undefined, id);
+    expect(summarize).toHaveBeenCalledWith('Source', 'user-1', undefined, id);
+    const buffer = readFileSync(
+      new URL(
+        '../../../../docs/test-documents-for-importing/StudyRoomExample.pdf',
+        import.meta.url,
+      ),
+    );
+    await controller.summarize(
+      request,
+      undefined,
+      { originalname: 'source.pdf', buffer },
+      id,
+    );
+    expect(summarize).toHaveBeenLastCalledWith(
+      expect.stringMatching(/study/i),
+      'user-1',
+      'source.pdf',
+      id,
     );
     expect(summarizePdf).not.toHaveBeenCalled();
   });

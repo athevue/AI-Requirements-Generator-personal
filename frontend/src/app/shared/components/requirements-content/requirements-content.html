@@ -1,0 +1,32 @@
+@for (row of displayRows(); track $index) {
+  @if (row.type === 'feature') {
+    <div class="break-words pt-4 first:pt-0">
+      <h3 class="text-sm font-semibold">{{ row.label }}: {{ row.title }}</h3>
+      @if (row.description) {
+        <p class="whitespace-pre-wrap">{{ row.description }}</p>
+      }
+      @if (row.metricText) {
+        <p class="text-xs text-slate-500">{{ row.metricText }}</p>
+      }
+    </div>
+  } @else if (row.type === 'text') {
+    <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
+  } @else {
+    <p
+      class="break-words"
+      [class.ml-4]="row.type === 'backlog item'"
+      [class.ml-8]="row.type === 'task'"
+    >
+      <span aria-hidden="true">&bull; </span
+      ><strong class="font-semibold">{{ row.label }}: {{ row.title }}</strong>
+      @if (row.description) {
+        - {{ row.description }}
+      }
+      @if (row.metricText) {
+        <span class="block text-xs text-slate-500">{{ row.metricText }}</span>
+      }
+    </p>
+  }
+} @empty {
+  <p class="text-slate-500">{{ emptyMessage() }}</p>
+}
