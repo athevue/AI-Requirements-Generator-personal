@@ -105,7 +105,7 @@ for (const size of sizes) {
     await fitsPage(page);
     await page.screenshot({ path: testInfo.outputPath('create-generated.png') });
     await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
-    const editor = page.getByRole('region', { name: 'Requirement editor' });
+    const editor = page.getByRole('dialog', { name: 'Edit requirements', exact: true });
     await fitsViewport(editor);
     expect((await editor.boundingBox())!.height).toBeGreaterThan(0);
     await fitsViewport(page.getByRole('button', { name: 'Save changes', exact: true }));
@@ -130,7 +130,7 @@ for (const size of sizes) {
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await fitsViewport(page.getByRole('navigation', { name: 'Main menu' }));
     const iconsLoaded = Promise.all(
-      ['pen-to-square-solid-full.svg', 'file-export-solid-full.svg'].map(async (filename) => {
+      ['file-export-solid-full.svg'].map(async (filename) => {
         const response = await page.waitForResponse((result) => result.url().endsWith(filename));
         expect(response.ok()).toBe(true);
         await response.finished();
@@ -139,31 +139,37 @@ for (const size of sizes) {
     await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
     await iconsLoaded;
     const history = page.getByRole('region', { name: 'Generation history table' });
-    await expect(history.getByRole('button', { name: /Edit Generation 1:/ })).toBeVisible();
-    await fitsViewport(history.getByRole('button', { name: /Edit Generation 1:/ }));
+    await expect(history.getByRole('button', { name: /View Generation 1:/ })).toBeVisible();
+    await fitsViewport(history.getByRole('button', { name: /View Generation 1:/ }));
     await fitsViewport(history.getByRole('button', { name: /Export Generation 1:/ }));
     await fitsViewport(page.getByRole('navigation', { name: 'Generation history pages' }));
     expect(await history.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     expect(await history.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await fitsPage(page);
     await page.screenshot({ path: testInfo.outputPath('dashboard.png') });
-    await history.getByRole('button', { name: /Edit Generation 1:/ }).click();
-    await fitsViewport(page.getByRole('dialog'));
+    await history.getByRole('button', { name: /View Generation 1:/ }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Generated requirements', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
+    await fitsViewport(page.getByRole('dialog', { name: 'Edit requirements', exact: true }));
     await expect(
       page
         .getByRole('dialog')
         .getByText('A long project requirements document.docx', { exact: true }),
     ).toBeVisible();
     expect(
-      await page.getByRole('dialog').evaluate((el) => el.scrollWidth - el.clientWidth),
+      await page
+        .getByRole('dialog', { name: 'Edit requirements', exact: true })
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
     ).toBeLessThanOrEqual(1);
-    const savedContent = page.getByRole('region', { name: 'Saved requirement content' });
+    const savedContent = editor.getByRole('region', { name: 'Requirement editor' });
     await expect(savedContent).toContainText('Saved item 60');
-    const requirementsPanel = page.getByRole('region', {
+    const requirementsPanel = editor.getByRole('region', {
       name: 'Generated requirements',
       exact: true,
     });
-    const detailsPanel = page.getByRole('complementary', { name: 'Generation details' });
+    const detailsPanel = editor.getByRole('complementary', { name: 'Generation details' });
     const requirementsBounds = (await requirementsPanel.boundingBox())!;
     const detailsBounds = (await detailsPanel.boundingBox())!;
     if (size.width >= 768) {
@@ -178,14 +184,16 @@ for (const size of sizes) {
     await page.keyboard.press('Control+End');
     await fitsViewport(page.getByRole('button', { name: 'Close generation' }));
     const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
-    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const save = editor.getByRole('button', { name: 'Save changes', exact: true });
     await fitsViewport(cancel);
     await fitsViewport(save);
     await expect(save).toBeDisabled();
     await fitsPage(page);
     await page.screenshot({ path: testInfo.outputPath('saved-generation-modal.png') });
     await cancel.click();
-    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await expect(
+      page.getByRole('dialog', { name: 'Edit requirements', exact: true }),
+    ).not.toBeVisible();
     await page.unroute('http://localhost:3000/auth/me');
     await page.route('http://localhost:3000/auth/me', (route) => route.fulfill({ status: 401 }));
     for (const route of ['/login', '/signup']) {

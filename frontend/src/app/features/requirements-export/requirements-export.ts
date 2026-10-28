@@ -20,6 +20,26 @@ export interface RequirementsCsv {
 }
 
 export function parseRequirementRows(summary: string): RequirementRow[] {
+  // Edited requirements use a structured envelope so user-entered punctuation,
+  // line breaks and field labels are never reinterpreted as generated Markdown.
+  if (summary.trimStart().startsWith('{')) {
+    try {
+      const document: unknown = JSON.parse(summary);
+      if (
+        document &&
+        typeof document === 'object' &&
+        'format' in document &&
+        document.format === 'requirements-v1' &&
+        'rows' in document &&
+        Array.isArray(document.rows) &&
+        document.rows.every(isRequirementRow)
+      ) {
+        return document.rows.map((row) => ({ ...row, metrics: { ...row.metrics } }));
+      }
+    } catch {
+      // Plain generated text may start with a brace; retain the original parser.
+    }
+  }
   const rows: RequirementRow[] = [];
   for (const line of summary.split(/\r?\n/)) {
     const text = line.trim();
@@ -59,6 +79,21 @@ export function parseRequirementRows(summary: string): RequirementRow[] {
   return rows;
 }
 
+function isRequirementRow(value: unknown): value is RequirementRow {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Partial<RequirementRow>;
+  return (
+    ['feature', 'backlog item', 'task', 'text'].includes(row.type ?? '') &&
+    typeof row.label === 'string' &&
+    typeof row.title === 'string' &&
+    typeof row.description === 'string' &&
+    !!row.metrics &&
+    typeof row.metrics === 'object' &&
+    !Array.isArray(row.metrics) &&
+    Object.values(row.metrics).every((metric) => typeof metric === 'string')
+  );
+}
+
 export function buildRequirementsCsv(
   source: string | readonly RequirementRow[],
   date = new Date(),
@@ -80,7 +115,7 @@ export function buildRequirementsCsv(
     const titles = ['', '', ''];
     titles[info.level - 1] = row.title.trim();
     const metrics = METRIC_COLUMNS.map((name) =>
-      name === 'Priority' ? row.metrics[name]?.trim() || '2' : row.metrics[name] ?? '',
+      name === 'Priority' ? row.metrics[name]?.trim() || '2' : (row.metrics[name] ?? ''),
     );
     lines.push(
       [info.workItemType, ...titles, row.description.trim(), ...metrics].map(escape).join(','),

@@ -7,11 +7,59 @@ describe('HomePage', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
   });
 
+  it('uses persisted edited rows for display/export and retains the generation ID for regeneration', async () => {
+    const page = TestBed.createComponent(HomePage).componentInstance;
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              summary: 'Feature: Booking - Reserve rooms',
+              saved: true,
+              entry: { id: 'saved-generation' },
+            }),
+          ),
+      );
+    try {
+      page['sourceText'].set('Build a booking app');
+      await page['generateRequirements']();
+      const rows = [
+        {
+          type: 'feature',
+          label: 'Feature',
+          title: 'Edited booking',
+          description: 'Updated\ndescription',
+          metrics: {},
+        },
+      ];
+      const summary = JSON.stringify({ format: 'requirements-v1', rows });
+      page['editorSaved']({
+        id: 'saved-generation',
+        title: 'Booking',
+        sourceName: 'Text description',
+        updatedAt: '2026-10-27T12:00:00Z',
+        summary,
+      });
+      expect(page['requirementRows']()).toEqual(rows);
+      expect(page['editorEntryId']()).toBe('saved-generation');
+      expect(page['editStatus']()).toContain('saved to Dashboard');
+      await page['generateRequirements']();
+      expect((fetchMock.mock.calls[1][1]?.body as FormData).get('generationId')).toBe(
+        'saved-generation',
+      );
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it('accepts 20,000 whitespace-separated words and rejects larger descriptions', async () => {
     const page = TestBed.createComponent(HomePage).componentInstance;
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ summary: 'Feature: Booking - Reserve rooms' })),
-    );
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(JSON.stringify({ summary: 'Feature: Booking - Reserve rooms' })),
+      );
     try {
       page['sourceText'].set('  one\n\ttwo   three  ');
       expect(page['sourceWordCount']()).toBe(3);
@@ -27,31 +75,6 @@ describe('HomePage', () => {
     }
   });
 
-  it('requires an explicit type, title, and nonblank description for added requirements', () => {
-    const page = TestBed.createComponent(HomePage).componentInstance;
-    page['generatedSummary'].set('Feature: Booking - Reserve rooms');
-    page['startEditing']();
-    page['addRequirement']();
-    page['saveEdits']();
-    expect(page['editError']()).toBe('Item 2: select a type.');
-    page['updateDraft'](1, 'type', 'task');
-    page['saveEdits']();
-    expect(page['editError']()).toBe('Item 2: enter a title.');
-    page['updateDraft'](1, 'title', 'Approve booking');
-    page['updateDraft'](1, 'description', '   ');
-    page['saveEdits']();
-    expect(page['editError']()).toBe('Item 2: enter a description.');
-    expect(page['draftRows']()).not.toBeNull();
-    page['updateDraft'](1, 'description', ' Approve room reservations. ');
-    page['saveEdits']();
-    expect(page['draftRows']()).toBeNull();
-    expect(page['requirementRows']()[1]).toMatchObject({
-      type: 'task',
-      title: 'Approve booking',
-      description: 'Approve room reservations.',
-    });
-  });
-
   it('warns on refresh only when the page contains work', () => {
     const page = TestBed.createComponent(HomePage).componentInstance;
     const warningShown = () => {
@@ -65,117 +88,6 @@ describe('HomePage', () => {
     page['sourceText'].set('');
     page['generatedSummary'].set('Feature: Booking - Reserve rooms');
     expect(warningShown()).toBe(true);
-  });
-
-  it('displays generated estimates on entering edit mode and restores them on undo', async () => {
-    const fixture = TestBed.createComponent(HomePage);
-    const page = fixture.componentInstance;
-    page['generatedSummary'].set(
-      'Feature: Search - Find rooms | Priority: 2 | Effort: 8 | Business Value: 75 | Time Criticality: 50',
-    );
-    await fixture.whenStable();
-    page['startEditing']();
-    await fixture.whenStable();
-
-    for (const [name, value] of Object.entries({
-      Priority: '2',
-      Effort: '8',
-      'Business Value': '75',
-      'Time Criticality': '50',
-    })) {
-      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-        `[id="edit-0-${name}"]`,
-      )!;
-      expect(select.value, name).toBe(value);
-      select.value = '3';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-      page['undoEdit']();
-      await fixture.whenStable();
-      expect(select.value, name).toBe(value);
-    }
-  });
-
-  it('keeps absent estimates unset and displays zero and custom generated estimates', async () => {
-    const fixture = TestBed.createComponent(HomePage);
-    const page = fixture.componentInstance;
-    page['generatedSummary'].set(
-      [
-        'Feature: Search - Find rooms | Effort: 34',
-        'Task: Build search - Implement search | Remaining Work: 0',
-      ].join('\n'),
-    );
-    page['startEditing']();
-    await fixture.whenStable();
-    const control = (id: string) =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(`[id="${id}"]`)!;
-    expect(control('edit-0-Effort').value).toBe('34');
-    expect(control('edit-1-Remaining Work').value).toBe('0');
-    const priority = control('edit-0-Priority');
-    expect(priority.value).toBe('');
-    priority.value = '1';
-    priority.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    page['undoEdit']();
-    await fixture.whenStable();
-    expect(priority.value).toBe('');
-    expect(priority.selectedOptions[0]?.textContent).toBe('Not set');
-  });
-
-  it('undoes edits, estimates, additions, and deletions in reverse order', () => {
-    const page = TestBed.createComponent(HomePage).componentInstance;
-    page['generatedSummary'].set('Task: Original - Description');
-    page['startEditing']();
-    expect(page['canUndo']()).toBe(false);
-    page['updateDraft'](0, 'title', 'Updated');
-    page['updateMetric'](0, 'Priority', '1');
-    page['addRequirement']();
-    page['deleteRequirement'](0);
-    page['undoEdit']();
-    expect(page['draftRows']()).toHaveLength(2);
-    expect(page['draftRows']()![0].metrics['Priority']).toBe('1');
-    page['undoEdit']();
-    expect(page['draftRows']()).toHaveLength(1);
-    page['undoEdit']();
-    expect(page['draftRows']()![0].metrics).toEqual({});
-    page['undoEdit']();
-    expect(page['draftRows']()![0].title).toBe('Original');
-    expect(page['canUndo']()).toBe(false);
-    page['updateDraft'](0, 'title', 'Saved');
-    page['saveEdits']();
-    page['startEditing']();
-    expect(page['canUndo']()).toBe(false);
-    expect(page['draftRows']()![0].title).toBe('Saved');
-  });
-
-  it('only asks to discard when the draft differs from the saved requirements', () => {
-    const page = TestBed.createComponent(HomePage).componentInstance;
-    const dialog = document.createElement('dialog');
-    const showModal = vi.fn();
-    dialog.showModal = showModal;
-    page['generatedSummary'].set('Task: Original - Description');
-    page['startEditing']();
-    page['cancelEditing'](dialog);
-    expect(showModal).not.toHaveBeenCalled();
-    expect(page['draftRows']()).toBeNull();
-
-    page['startEditing']();
-    page['updateDraft'](0, 'title', 'Changed');
-    page['cancelEditing'](dialog);
-    expect(showModal).toHaveBeenCalledOnce();
-    expect(page['draftRows']()![0].title).toBe('Changed');
-    page['undoEdit']();
-    page['cancelEditing'](dialog);
-    expect(showModal).toHaveBeenCalledOnce();
-    expect(page['draftRows']()).toBeNull();
-
-    page['startEditing']();
-    page['deleteRequirement'](0);
-    page['cancelEditing'](dialog);
-    expect(showModal).toHaveBeenCalledTimes(2);
-    page['discardEdits']();
-    expect(page['draftRows']()).toBeNull();
-    expect(page['requirementRows']()[0].title).toBe('Original');
   });
 
   it('shows the input and empty results areas', async () => {

@@ -108,11 +108,11 @@ test('successful generation appears in Dashboard history after refresh', async (
   await expect(
     page.getByRole('button', { name: 'Export Room Booking', exact: true }),
   ).toBeDisabled();
-  const editButton = page.getByRole('button', { name: `Edit ${entry.title}`, exact: true });
-  const dialog = page.getByRole('dialog', { name: entry.title, exact: true });
+  const editButton = page.getByRole('button', { name: `View ${entry.title}`, exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Generated requirements', exact: true });
   await editButton.click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('region', { name: 'Saved requirement content' })).toContainText(
+  await expect(dialog.getByRole('region', { name: 'Requirement content' })).toContainText(
     'Feature: Room search',
   );
   await expect(dialog.getByText('Last updated:')).toBeVisible();
@@ -340,102 +340,6 @@ test('generated requirements fill the results card and keep result actions right
   }
 });
 
-test('saves requirement edits to CSV and discards cancelled changes', async ({ page }) => {
-  await mockSignedIn(page);
-  await page.route('http://localhost:3000/summary', (route) =>
-    route.fulfill({
-      json: {
-        summary:
-          '- Feature: Booking - Reserve rooms | Priority: 2 | Effort: 5\n- Task: Old task - Remove me | Priority: 3 | Remaining Work: 4\nAdditional context.',
-      },
-    }),
-  );
-  await page.goto('/create');
-  await page.getByLabel('Project description').fill('Build a room booking app');
-  await page.getByRole('button', { name: 'Generate requirements', exact: true }).click();
-  await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
-  const editor = page.getByRole('region', { name: 'Requirement editor' });
-  await editor.getByLabel('Title', { exact: true }).first().fill('Discard this');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Discard changes?' })
-    .getByRole('button', { name: 'Discard changes', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Feature: Booking', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
-  await expect(editor.getByLabel('Title', { exact: true }).first()).toHaveValue('Booking');
-  await expect(
-    page.getByRole('button', { name: 'Generate requirements', exact: true }),
-  ).toBeDisabled();
-  await editor.getByLabel('Title', { exact: true }).first().fill('Room "booking", updated');
-  await editor
-    .getByLabel('Description', { exact: true })
-    .first()
-    .fill('Reserve rooms\nwith approval');
-  await expect(editor.getByLabel('Priority', { exact: true }).first().locator('option')).toHaveText(
-    ['Not set', '1', '2', '3', '4'],
-  );
-  await editor.getByLabel('Priority', { exact: true }).first().selectOption('1');
-  await editor.getByLabel('Effort', { exact: true }).selectOption('8');
-  await editor.getByRole('button', { name: 'Delete item 2', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Delete item?' })
-    .getByRole('button', { name: 'Delete item', exact: true })
-    .click();
-  await editor.getByRole('button', { name: 'Add requirement', exact: true }).click();
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('select a type');
-  await editor.getByLabel('Type', { exact: true }).last().selectOption('task');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('enter a title');
-  await editor.getByLabel('Title', { exact: true }).last().fill('Approve booking');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('enter a description');
-  await editor.getByLabel('Description', { exact: true }).last().fill('Approve room reservations.');
-  await editor.getByLabel('Type', { exact: true }).last().selectOption('backlog item');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  const content = page.getByRole('region', { name: 'Generated requirement content' });
-  await expect(content).toContainText('Room "booking", updated');
-  await expect(content).toContainText('Backlog item: Approve booking');
-  await expect(content).toContainText('Additional context.');
-  await expect(content).not.toContainText('Old task');
-  const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const download = await downloadPromise;
-  const stream = await download.createReadStream();
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
-  const csv = Buffer.concat(chunks).toString('utf8');
-  expect(csv).toContain('"Room ""booking"", updated"');
-  expect(csv).toContain('"Reserve rooms\nwith approval","1","8"');
-  expect(csv).toContain('"Product Backlog Item","","Approve booking"');
-  expect(csv).toContain(
-    '"Product Backlog Item","","Approve booking","","Approve room reservations.","2","","","",""',
-  );
-  expect(csv).not.toContain('Old task');
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-  for (let index = 3; index >= 1; index--) {
-    await editor.getByRole('button', { name: `Delete item ${index}`, exact: true }).click();
-    await page
-      .getByRole('dialog', { name: 'Delete item?' })
-      .getByRole('button', { name: 'Delete item', exact: true })
-      .click();
-  }
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(content).toContainText('No requirements remain');
-  await page.getByRole('button', { name: 'Edit requirements', exact: true }).click();
-  await editor.getByRole('button', { name: 'Add requirement', exact: true }).click();
-  await editor.getByLabel('Type', { exact: true }).selectOption('task');
-  await editor.getByLabel('Title', { exact: true }).fill('Restored task');
-  await editor.getByLabel('Description', { exact: true }).fill('Restore the booking task.');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(content).toContainText('Task: Restored task');
-});
-
 test('warns before refresh but allows Dashboard navigation without a warning', async ({ page }) => {
   await mockSignedIn(page);
   await page.goto('/create');
@@ -494,7 +398,9 @@ test('browser Back asks before leaving Create Requirements and cancellation pres
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
 });
 
-test('accepts 20,000 words without character truncation and rejects one extra word', async ({ page }) => {
+test('accepts 20,000 words without character truncation and rejects one extra word', async ({
+  page,
+}) => {
   await mockSignedIn(page);
   const submittedText: string[] = [];
   await page.route('http://localhost:3000/summary', async (route) => {

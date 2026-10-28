@@ -1,10 +1,15 @@
 import { RequirementsContent } from '../../shared/components/requirements-content/requirements-content';
+import { RequirementEditor } from '../../shared/components/requirement-editor/requirement-editor';
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Subscription } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { GenerationHistoryApi, HistoryEntry } from '../../core/services/generation-history-api';
+import {
+  GenerationHistoryApi,
+  HistoryEntry,
+  HistoryDetail,
+} from '../../core/services/generation-history-api';
 import {
   buildRequirementsCsv,
   downloadRequirementsCsv,
@@ -13,7 +18,7 @@ import {
 
 @Component({
   host: { class: 'flex min-h-0 min-w-0 flex-1 flex-col' },
-  imports: [DatePipe, RequirementsContent],
+  imports: [DatePipe, RequirementsContent, RequirementEditor],
   selector: 'app-dashboard-page',
   templateUrl: './dashboard-page.html',
 })
@@ -35,12 +40,17 @@ export class DashboardPage {
     parseRequirementRows(this.savedSummary() ?? ''),
   );
   protected readonly selectedEntry = signal<HistoryEntry | null>(null);
+  protected readonly editing = signal(false);
+  protected readonly editStatus = signal('');
+  private detailDialog?: HTMLDialogElement;
 
   constructor() {
     this.load();
   }
 
   protected openGeneration(entry: HistoryEntry, dialog: HTMLDialogElement): void {
+    this.detailDialog = dialog;
+    this.editStatus.set('');
     this.selectedEntry.set(entry);
     dialog.showModal();
     this.loadSelectedGeneration();
@@ -66,6 +76,10 @@ export class DashboardPage {
           this.selectedEntry.set({ ...detail, hasSummary: detail.summary !== null });
           this.savedSummary.set(detail.summary);
           this.detailLoading.set(false);
+          if (detail.summary !== null) {
+            this.detailDialog?.close();
+            this.editing.set(true);
+          }
         },
         error: (error: HttpErrorResponse) => {
           this.detailError.set(
@@ -78,6 +92,17 @@ export class DashboardPage {
           this.detailLoading.set(false);
         },
       });
+  }
+
+  protected editorSaved(detail: HistoryDetail): void {
+    const updated = { ...detail, hasSummary: detail.summary !== null };
+    this.selectedEntry.set(updated);
+    this.savedSummary.set(detail.summary);
+    this.entries.update((entries) =>
+      entries.map((entry) => (entry.id === detail.id ? updated : entry)),
+    );
+    this.editStatus.set('Requirements saved.');
+    this.load();
   }
 
   protected load(page = this.page()): void {

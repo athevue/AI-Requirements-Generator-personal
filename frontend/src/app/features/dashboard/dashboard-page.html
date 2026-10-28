@@ -30,7 +30,7 @@
         <div
           id="history-help"
           role="tooltip"
-          class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+          class="invisible absolute right-2 top-[calc(50%+18px)] z-20 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
         >
           Generation titles and times are saved automatically for your account.
         </div>
@@ -111,16 +111,27 @@
                     <div class="flex items-center justify-end gap-1">
                       <button
                         type="button"
-                        [attr.aria-label]="'Edit ' + entry.title"
+                        [attr.aria-label]="'View ' + entry.title"
                         aria-haspopup="dialog"
-                        title="Edit generation"
+                        title="View generation"
                         (click)="openGeneration(entry, generationDialog)"
                         class="flex size-10 shrink-0 items-center justify-center rounded text-link hover:bg-canvas"
                       >
-                        <span
+                        <svg
                           aria-hidden="true"
-                          class="size-5 bg-current [mask-image:url('/pen-to-square-solid-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
-                        ></span>
+                          viewBox="0 0 24 24"
+                          class="size-5"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"
+                          />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
                       </button>
                       <button
                         type="button"
@@ -280,13 +291,22 @@
     >
       Cancel
     </button>
-    <button
-      type="button"
-      disabled
-      title="Saving will be available when editing is added"
-      class="min-h-10 rounded bg-link px-4 py-2 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-50"
-    >
-      Save
-    </button>
   </footer>
 </dialog>
+
+@if (editing() && selectedEntry(); as entry) {
+  <app-requirement-editor
+    [startInEditMode]="false"
+    [cancelToView]="true"
+    [summary]="savedSummary() ?? ''"
+    [generationId]="entry.id"
+    [sourceName]="entry.sourceName"
+    [title]="entry.title"
+    [updatedAt]="entry.updatedAt"
+    (saved)="editorSaved($event)"
+    (closed)="editing.set(false)"
+  />
+}
+@if (editStatus()) {
+  <p role="status" class="sr-only">{{ editStatus() }}</p>
+}
