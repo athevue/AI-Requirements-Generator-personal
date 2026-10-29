@@ -5,6 +5,7 @@ import { RequirementEditor } from '../../shared/components/requirement-editor/re
 import type { HistoryDetail } from '../../core/services/generation-history-api';
 import { RequirementsContent } from '../../shared/components/requirements-content/requirements-content';
 import { FileUpload } from './file-upload/file-upload';
+import { normalizeGeneratedSummary } from '../requirements-export/structured-requirements';
 import {
   buildRequirementsCsv,
   downloadRequirementsCsv,
@@ -167,9 +168,7 @@ export class HomePage {
 
       const result = await response.json();
 
-      if (typeof result.summary !== 'string') {
-        throw new Error('The backend returned an unexpected response.');
-      }
+      const summary = normalizeGeneratedSummary(result.summary);
 
       this.editorEntryId.set(
         result.saved === true && typeof result.entry?.id === 'string'
@@ -185,7 +184,7 @@ export class HomePage {
         typeof result.entry?.updatedAt === 'string' ? result.entry.updatedAt : null,
       );
       this.editStatus.set('');
-      this.generatedSummary.set(result.summary);
+      this.generatedSummary.set(summary);
       if (result.saved === true && typeof result.entry?.id === 'string') {
         this.savedDraft = { id: result.entry.id, source };
       }

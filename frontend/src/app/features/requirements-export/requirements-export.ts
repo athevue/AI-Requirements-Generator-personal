@@ -1,3 +1,5 @@
+import { structuredRequirementRows } from './structured-requirements';
+
 export const METRIC_COLUMNS = [
   'Priority',
   'Effort',
@@ -20,24 +22,41 @@ export interface RequirementsCsv {
 }
 
 export function parseRequirementRows(summary: string): RequirementRow[] {
-  // Edited requirements use a structured envelope so user-entered punctuation,
-  // line breaks and field labels are never reinterpreted as generated Markdown.
+  // Read both saved editor rows and nested AI output before the legacy text format.
   if (summary.trimStart().startsWith('{')) {
+    let structured = false;
     try {
       const document: unknown = JSON.parse(summary);
-      if (
-        document &&
-        typeof document === 'object' &&
-        'format' in document &&
-        document.format === 'requirements-v1' &&
-        'rows' in document &&
-        Array.isArray(document.rows) &&
-        document.rows.every(isRequirementRow)
-      ) {
-        return document.rows.map((row) => ({ ...row, metrics: { ...row.metrics } }));
+      if (document && typeof document === 'object') {
+        if ('format' in document && document.format === 'requirements-v1') {
+          structured = true;
+          if (
+            'rows' in document &&
+            Array.isArray(document.rows) &&
+            document.rows.every(isRequirementRow)
+          ) {
+            return document.rows.map((row) => ({ ...row, metrics: { ...row.metrics } }));
+          }
+          throw new Error('Invalid saved editor rows');
+        }
+        if ('schemaVersion' in document) {
+          structured = true;
+          return structuredRequirementRows(document);
+        }
       }
     } catch {
-      // Plain generated text may start with a brace; retain the original parser.
+      if (structured) {
+        return [
+          {
+            type: 'text',
+            label: '',
+            title: '',
+            metrics: {},
+            description: 'Saved requirements could not be read. Please generate them again.',
+          },
+        ];
+      }
+      // Legacy generated text may start with a brace; keep the original parser.
     }
   }
   const rows: RequirementRow[] = [];
