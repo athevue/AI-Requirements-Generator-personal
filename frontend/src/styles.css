@@ -39,3 +39,7 @@ a,
   outline: 3px solid var(--color-link);
   outline-offset: 3px;
 }
+
+#source-text:focus-visible {
+  outline: none;
+}
