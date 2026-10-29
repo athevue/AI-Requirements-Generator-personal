@@ -13,7 +13,7 @@ describe('AuthService', () => {
     email: 'warif@example.com',
     passwordHash,
     role: 'user',
-    deletedAt: null,
+    disabledAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -105,5 +105,19 @@ describe('AuthService', () => {
     await expect(
       service.login({ email: 'nobody@example.com', password: 'Hunter22abc!' }),
     ).rejects.toThrow('Invalid email or password');
+  });
+
+  it('tells a disabled account so only after the right password', async () => {
+    const hash = await bcrypt.hash('Hunter22abc!', 10);
+    repo.findByEmail.mockResolvedValue({
+      ...savedUser(hash),
+      disabledAt: new Date(),
+    });
+    await expect(
+      service.login({ email: 'warif@example.com', password: 'wrong-pass' }),
+    ).rejects.toThrow('Invalid email or password');
+    await expect(
+      service.login({ email: 'warif@example.com', password: 'Hunter22abc!' }),
+    ).rejects.toThrow('This account has been disabled');
   });
 });
