@@ -47,10 +47,10 @@ export class AuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthedRequest>();
     const cookies = request.cookies as Record<string, unknown> | undefined;
     const userId = await this.sessions.userIdFrom(cookies?.[SESSION_COOKIE]);
-    // Look the account up every time, so a deleted account or a removed
+    // Look the account up every time, so a disabled account or a removed
     // role stops working right away instead of when the cookie expires
     const user = userId ? await this.users.findById(userId) : undefined;
-    if (!user || user.deletedAt) {
+    if (!user || user.disabledAt) {
       throw new UnauthorizedException('Please log in to continue');
     }
     request.userId = user.id;

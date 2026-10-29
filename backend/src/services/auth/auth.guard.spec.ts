@@ -36,10 +36,10 @@ describe('AuthGuard', () => {
     return { context, request };
   }
 
-  const account = (role: string, deletedAt: Date | null = null) => ({
+  const account = (role: string, disabledAt: Date | null = null) => ({
     id: 'user-1',
     role,
-    deletedAt,
+    disabledAt,
   });
 
   beforeEach(() => vi.restoreAllMocks());
@@ -67,7 +67,7 @@ describe('AuthGuard', () => {
     ).rejects.toThrow('Please log in');
   });
 
-  it('rejects a deleted account even with a valid session', async () => {
+  it('rejects a disabled account even with a valid session', async () => {
     users.findById.mockResolvedValue(account('user', new Date()));
     const { context } = contextFor({
       session: await sessions.create('user-1'),

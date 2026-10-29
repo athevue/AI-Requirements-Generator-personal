@@ -1,9 +1,7 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -18,7 +16,7 @@ import { AdminService } from './admin.service.js';
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
-  // GET /admin/users  Every account that hasn't been deleted
+  // GET /admin/users  Every account, with its role and whether it's disabled
   @Get()
   async list() {
     return { users: await this.admin.listAccounts() };
@@ -35,10 +33,14 @@ export class AdminController {
     return { user: await this.admin.changeRole(actor, id, role) };
   }
 
-  // DELETE /admin/users/:id  Regular accounts only
-  @Delete(':id')
-  @HttpCode(204)
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.admin.deleteAccount(id);
+  // PATCH /admin/users/:id/status  { disabled: true | false }
+  @Patch(':id/status')
+  async setStatus(
+    @Req() req: AuthedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('disabled') disabled: unknown,
+  ) {
+    const actor = { id: req.userId, role: req.userRole };
+    return { user: await this.admin.setDisabled(actor, id, disabled) };
   }
 }

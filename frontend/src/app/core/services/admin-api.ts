@@ -5,6 +5,7 @@ export interface Account {
   id: string;
   email: string;
   role: AuthUser['role'];
+  disabled: boolean;
   createdAt: string;
 }
 
@@ -19,8 +20,9 @@ export class AdminApi {
     await request('PATCH', `/admin/users/${id}/role`, { role });
   }
 
-  async deleteAccount(id: string): Promise<void> {
-    await request('DELETE', `/admin/users/${id}`);
+  // Disabled accounts keep their data but can't sign in until enabled again
+  async setDisabled(id: string, disabled: boolean): Promise<void> {
+    await request('PATCH', `/admin/users/${id}/status`, { disabled });
   }
 }
 
