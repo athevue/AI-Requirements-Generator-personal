@@ -22,19 +22,41 @@ export interface RequirementsCsv {
 }
 
 export function parseRequirementRows(summary: string): RequirementRow[] {
+  // Read both saved editor rows and nested AI output before the legacy text format.
   if (summary.trimStart().startsWith('{')) {
+    let structured = false;
     try {
-      return structuredRequirementRows(JSON.parse(summary));
+      const document: unknown = JSON.parse(summary);
+      if (document && typeof document === 'object') {
+        if ('format' in document && document.format === 'requirements-v1') {
+          structured = true;
+          if (
+            'rows' in document &&
+            Array.isArray(document.rows) &&
+            document.rows.every(isRequirementRow)
+          ) {
+            return document.rows.map((row) => ({ ...row, metrics: { ...row.metrics } }));
+          }
+          throw new Error('Invalid saved editor rows');
+        }
+        if ('schemaVersion' in document) {
+          structured = true;
+          return structuredRequirementRows(document);
+        }
+      }
     } catch {
-      return [
-        {
-          type: 'text',
-          label: '',
-          title: '',
-          description: 'Saved requirements could not be read. Please generate them again.',
-          metrics: {},
-        },
-      ];
+      if (structured) {
+        return [
+          {
+            type: 'text',
+            label: '',
+            title: '',
+            metrics: {},
+            description: 'Saved requirements could not be read. Please generate them again.',
+          },
+        ];
+      }
+      // Legacy generated text may start with a brace; keep the original parser.
     }
   }
   const rows: RequirementRow[] = [];
@@ -74,6 +96,21 @@ export function parseRequirementRows(summary: string): RequirementRow[] {
     rows.push({ type, label, title, description, metrics });
   }
   return rows;
+}
+
+function isRequirementRow(value: unknown): value is RequirementRow {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Partial<RequirementRow>;
+  return (
+    ['feature', 'backlog item', 'task', 'text'].includes(row.type ?? '') &&
+    typeof row.label === 'string' &&
+    typeof row.title === 'string' &&
+    typeof row.description === 'string' &&
+    !!row.metrics &&
+    typeof row.metrics === 'object' &&
+    !Array.isArray(row.metrics) &&
+    Object.values(row.metrics).every((metric) => typeof metric === 'string')
+  );
 }
 
 export function buildRequirementsCsv(

@@ -10,6 +10,8 @@ describe('Generation history boundaries', () => {
     findOwned: vi.fn(),
     update: vi.fn(),
     detail: vi.fn(),
+    createEdited: vi.fn(),
+    updateEdited: vi.fn(),
   };
   const service = new GenerationHistoryService(
     repository as unknown as GenerationHistoryRepository,
@@ -129,5 +131,184 @@ describe('Generation history boundaries', () => {
     await expect(service.detail('user-1', 'entry-1')).rejects.toThrow(
       'Unable to load this generation',
     );
+  });
+
+  describe('edited requirements', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const row = {
+      type: 'feature',
+      label: 'Client-controlled label',
+      title: '  Booking | Priority: 1  ',
+      description:
+        'Line one\n- Task: quoted "text" — with delimiters | Priority: 4',
+      metrics: { Priority: '3', Effort: '8' },
+    };
+    const canonical = { ...row, label: 'Feature' };
+    const serialized = JSON.stringify({
+      format: 'requirements-v1',
+      rows: [canonical],
+    });
+
+    it('stores lossless structured edits in the owned entry without replacing metadata', async () => {
+      const entry = {
+        id,
+        title: 'Original title',
+        sourceName: 'source.docx',
+        summary: serialized,
+      };
+      repository.updateEdited.mockResolvedValue(entry);
+      expect(
+        await controller.update(user, id, {
+          rows: [row],
+          sourceName: 'ignored.txt',
+        }),
+      ).toEqual(entry);
+      expect(repository.updateEdited).toHaveBeenCalledWith(
+        'user-1',
+        id,
+        serialized,
+      );
+      expect(repository.createEdited).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('creates missing generation history with bounded metadata and a returned detail', async () => {
+      const entry = { id, title: 'Booking | Priority: 1', summary: serialized };
+      repository.createEdited.mockResolvedValue(entry);
+      expect(
+        await controller.create(user, {
+          rows: [row],
+          sourceName: 'x'.repeat(300),
+        }),
+      ).toEqual(entry);
+      expect(repository.createEdited).toHaveBeenCalledWith(
+        'user-1',
+        'Booking | Priority: 1',
+        'x'.repeat(255),
+        serialized,
+      );
+    });
+
+    it('supports saving an empty, all-deleted state without fabricating requirements', async () => {
+      repository.createEdited.mockResolvedValue({ id });
+      await controller.create(user, { rows: [] });
+      expect(repository.createEdited).toHaveBeenCalledWith(
+        'user-1',
+        'Edited requirements',
+        'Edited requirements',
+        JSON.stringify({ format: 'requirements-v1', rows: [] }),
+      );
+    });
+
+    it('preserves legacy blank descriptions, free text and zero work estimates', async () => {
+      repository.updateEdited.mockResolvedValue({ id });
+      const rows = [
+        { ...row, description: '', label: 'Feature' },
+        {
+          type: 'text',
+          label: '',
+          title: '',
+          description: '  Notes\n\nUnstructured text | :  ',
+          metrics: {},
+        },
+        {
+          type: 'task',
+          label: 'Task',
+          title: 'Task',
+          description: '',
+          metrics: { 'Remaining Work': '0' },
+        },
+      ];
+      await controller.update(user, id, { rows });
+      expect(repository.updateEdited).toHaveBeenCalledWith(
+        'user-1',
+        id,
+        JSON.stringify({ format: 'requirements-v1', rows }),
+      );
+    });
+
+    it.each([
+      undefined,
+      {},
+      { rows: null },
+      { rows: [null] },
+      { rows: [{ ...row, type: 'epic' }] },
+      { rows: [{ ...row, title: '   ' }] },
+      { rows: [{ ...row, title: 'x'.repeat(501) }] },
+      { rows: [{ ...row, description: 123 }] },
+      { rows: [{ ...row, description: 'x'.repeat(200_001) }] },
+      { rows: [{ ...row, metrics: [] }] },
+      { rows: [{ ...row, metrics: { Priority: '0' } }] },
+      { rows: [{ ...row, metrics: { Priority: '5' } }] },
+      { rows: [{ ...row, metrics: { Priority: 2 } }] },
+      { rows: [{ ...row, metrics: { Effort: '4' } }] },
+      { rows: [{ ...row, metrics: { 'Business Value': '101' } }] },
+      { rows: [{ ...row, metrics: { 'Time Criticality': '0' } }] },
+      { rows: [{ ...row, metrics: { 'Remaining Work': '4' } }] },
+      { rows: [{ ...row, type: 'task', metrics: { 'Remaining Work': '-1' } }] },
+      {
+        rows: [{ ...row, type: 'task', metrics: { 'Remaining Work': '1.2' } }],
+      },
+      {
+        rows: [
+          {
+            ...row,
+            type: 'task',
+            metrics: { 'Remaining Work': '9007199254740992' },
+          },
+        ],
+      },
+      { rows: [{ ...row, metrics: { Effort: 'NaN' } }] },
+      { rows: [{ ...row, metrics: { unknown: '1' } }] },
+      { rows: [{ ...row, type: 'text', metrics: { Priority: '2' } }] },
+      { rows: [row], sourceName: 123 },
+      { rows: Array.from({ length: 2001 }, () => row) },
+      { rows: [{ ...row, description: 'word '.repeat(20_000) }] },
+      {
+        rows: Array.from({ length: 6 }, () => ({
+          ...row,
+          description: 'x'.repeat(200_000),
+        })),
+      },
+    ])('rejects malformed or oversized edits before any write (%#)', (body) => {
+      expect(() => controller.update(user, id, body)).toThrow();
+      expect(repository.updateEdited).not.toHaveBeenCalled();
+      expect(repository.createEdited).not.toHaveBeenCalled();
+    });
+
+    it('accepts the exact 20,000-word content boundary', async () => {
+      repository.updateEdited.mockResolvedValue({ id });
+      await controller.update(user, id, {
+        rows: [{ ...row, title: 'Title', description: 'word '.repeat(19_999) }],
+      });
+      expect(repository.updateEdited).toHaveBeenCalledOnce();
+    });
+
+    it('validates IDs before writing and returns 404 for missing or foreign entries', async () => {
+      expect(() => controller.update(user, 'bad-id', { rows: [row] })).toThrow(
+        'id must be a UUID',
+      );
+      expect(repository.updateEdited).not.toHaveBeenCalled();
+      repository.updateEdited.mockResolvedValue(undefined);
+      await expect(
+        controller.update(user, id, { rows: [row] }),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(repository.createEdited).not.toHaveBeenCalled();
+    });
+
+    it('returns a retryable failure without false success when saving fails', async () => {
+      repository.updateEdited.mockRejectedValue(new Error('Database down'));
+      repository.createEdited.mockRejectedValue(new Error('Database down'));
+      await expect(
+        controller.update(user, id, { rows: [row] }),
+      ).rejects.toMatchObject({ status: 503 });
+      await expect(
+        controller.create(user, { rows: [row] }),
+      ).rejects.toMatchObject({ status: 503 });
+      repository.createEdited.mockResolvedValue(undefined);
+      await expect(controller.create(user, { rows: [] })).rejects.toMatchObject(
+        { status: 503 },
+      );
+    });
   });
 });

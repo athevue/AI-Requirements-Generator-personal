@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -64,12 +65,14 @@ export class AuthService {
 
     // Same message whether the account is missing or the password is wrong
     // so the form can't be used to find out which emails are registered
-    if (
-      !user ||
-      user.deletedAt ||
-      !(await bcrypt.compare(password, user.passwordHash))
-    ) {
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+    // Only said after the right password, so it doesn't reveal accounts
+    if (user.disabledAt) {
+      throw new ForbiddenException(
+        'This account has been disabled. Contact an administrator.',
+      );
     }
     return toPublicUser(user);
   }
@@ -77,7 +80,7 @@ export class AuthService {
   // The signed-in user, for restoring the session when the page reloads
   async me(userId: string): Promise<PublicUser> {
     const user = await this.users.findById(userId);
-    if (!user || user.deletedAt) {
+    if (!user || user.disabledAt) {
       throw new UnauthorizedException('Please log in to continue');
     }
     return toPublicUser(user);

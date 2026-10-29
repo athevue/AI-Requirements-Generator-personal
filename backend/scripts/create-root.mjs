@@ -1,7 +1,7 @@
 // Creates the one root account during setup: npm run create-root
 //
 // Root signs in with a username instead of an email, can promote and demote
-// admins, and can't be demoted or deleted. Set these in backend/.env first:
+// admins, and can't be demoted or disabled. Set these in backend/.env first:
 //   ROOT_USERNAME=root
 //   ROOT_PASSWORD=<at least 16 characters with an uppercase letter, a number,
 //                  and a special character>

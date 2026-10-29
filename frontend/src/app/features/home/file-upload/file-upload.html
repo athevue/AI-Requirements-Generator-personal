@@ -13,9 +13,8 @@
       #fileInput
       type="file"
       accept=".txt,.pdf,.docx"
-      multiple
       class="sr-only"
-      aria-label="Choose TXT, PDF, or DOCX files"
+      aria-label="Choose a TXT, PDF, or DOCX file"
       (change)="onFileInput($event)"
     />
     <svg
@@ -33,15 +32,15 @@
       />
     </svg>
     <div class="min-w-0 flex-1">
-      <p class="text-sm font-medium text-ink">Drop TXT, PDF, or DOCX files here</p>
-      <p class="text-xs text-slate-500">Up to 10 MB per file</p>
+      <p class="text-sm font-medium text-ink">Drop a TXT, PDF, or DOCX file here</p>
+      <p class="text-xs text-slate-500">One document, up to 10 MB</p>
     </div>
     <button
       type="button"
       class="shrink-0 rounded-md border border-link bg-white px-3 py-2 text-sm font-semibold text-link hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-link"
       (click)="fileInput.click()"
     >
-      Browse files
+      Browse file
     </button>
   </div>
 
@@ -56,7 +55,7 @@
   @if (files().length > 0) {
     <div class="min-w-0">
       <div class="mb-2 flex items-center justify-between gap-3">
-        <h3 class="text-sm font-semibold text-ink">Selected files ({{ files().length }})</h3>
+        <h3 class="text-sm font-semibold text-ink">Selected file</h3>
         <span class="text-xs text-slate-500">Ready for upload</span>
       </div>
       <ul class="divide-y divide-line rounded-md border border-line">

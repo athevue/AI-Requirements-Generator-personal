@@ -1,6 +1,31 @@
 import { buildRequirementsCsv, parseRequirementRows } from './requirements-export';
 
 describe('requirements CSV export', () => {
+  it('reads edited documents losslessly and handles an intentionally empty document', () => {
+    const rows = [
+      {
+        type: 'feature',
+        label: 'Feature',
+        title: 'Room - booking',
+        description: 'Keep Priority: 2 | text\nand <script>literal</script>',
+        metrics: { Priority: '3' },
+      },
+    ];
+    const parsed = parseRequirementRows(JSON.stringify({ format: 'requirements-v1', rows }));
+    expect(parsed).toEqual(rows);
+    expect(buildRequirementsCsv(parsed)?.content).toContain(
+      'Keep Priority: 2 | text\nand <script>literal</script>',
+    );
+    expect(parseRequirementRows(JSON.stringify({ format: 'requirements-v1', rows: [] }))).toEqual(
+      [],
+    );
+    expect(parseRequirementRows('{This remains plain text}')[0].description).toBe(
+      '{This remains plain text}',
+    );
+    expect(
+      parseRequirementRows(JSON.stringify({ format: 'requirements-v1', rows: [null] }))[0].type,
+    ).toBe('text');
+  });
   it('parses requirement hierarchy and labeled estimates for display and export', () => {
     const rows = parseRequirementRows(
       '- Feature: Room Search - Find "available" rooms | Priority: 1 | Effort: 5',
@@ -43,12 +68,18 @@ describe('requirements CSV export', () => {
   });
 
   it('exports edited rows directly, preserving multiline text and defaulting an unset priority', () => {
-    const file = buildRequirementsCsv([
-      {
-        type: 'task', label: 'Task', title: 'Approve - booking',
-        description: 'Check Priority: 2\nthen approve "booking"', metrics: {},
-      },
-    ], new Date('2026-10-26T00:00:00Z'));
+    const file = buildRequirementsCsv(
+      [
+        {
+          type: 'task',
+          label: 'Task',
+          title: 'Approve - booking',
+          description: 'Check Priority: 2\nthen approve "booking"',
+          metrics: {},
+        },
+      ],
+      new Date('2026-10-26T00:00:00Z'),
+    );
     expect(file?.fileName).toBe('requirements-2026-10-26.csv');
     expect(file?.content).toContain(
       '"Task","","","Approve - booking","Check Priority: 2\nthen approve ""booking""","2","","","",""',

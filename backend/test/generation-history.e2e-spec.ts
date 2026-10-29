@@ -11,6 +11,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { SessionService } from '../src/services/auth/session.service.js';
 import { configureApp } from '../src/app.config.js';
+import { GenerationHistoryRepository } from '../src/features/generation-history/generation-history.repository.js';
 
 const fetchMock = vi.fn();
 
@@ -308,5 +309,234 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
       second.body.items.map((entry: { title: string }) => entry.title),
     ).toEqual(['Item 1']);
     expect(second.body.hasMore).toBe(false);
+  });
+
+  it('round-trips structured edits and updates only the owned summary and timestamp', async () => {
+    const rows = [
+      {
+        type: 'feature',
+        label: 'Feature',
+        title: '  Booking — "rooms" | Priority: 4  ',
+        description: 'Line one\n- Task: text remains text | Effort: 8\nA, B; C',
+        metrics: { Priority: '1', Effort: '13', 'Business Value': '80' },
+      },
+      {
+        type: 'backlog item',
+        label: 'Backlog item',
+        title: 'Filter',
+        description: '',
+        metrics: {},
+      },
+      {
+        type: 'task',
+        label: 'Task',
+        title: 'Build filters',
+        description: '',
+        metrics: { 'Remaining Work': '0' },
+      },
+      {
+        type: 'text',
+        label: '',
+        title: '',
+        description: '  Notes\nUnstructured **text**\n  ',
+        metrics: {},
+      },
+    ];
+    const created = await request(app!.getHttpServer())
+      .post('/generation-history')
+      .set('Cookie', cookie)
+      .send({
+        rows: rows.map((row) => ({ ...row, label: 'untrusted' })),
+        sourceName: 'meeting.docx',
+      })
+      .expect(201);
+    expect(created.body).toMatchObject({
+      title: rows[0].title.trim(),
+      sourceName: 'meeting.docx',
+      updatedAt: expect.any(String),
+    });
+    expect(JSON.parse(created.body.summary)).toEqual({
+      format: 'requirements-v1',
+      rows,
+    });
+    expect(created.body).not.toHaveProperty('userId');
+    const loaded = await request(app!.getHttpServer())
+      .get(`/generation-history/${created.body.id}`)
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(loaded.body).toEqual(created.body);
+
+    const editedRows = [
+      { ...rows[0], title: 'Changed requirement', description: 'New\ntext' },
+    ];
+    const edited = await request(app!.getHttpServer())
+      .patch(`/generation-history/${created.body.id}`)
+      .set('Cookie', cookie)
+      .send({ rows: editedRows, sourceName: 'should-not-replace.docx' })
+      .expect(200);
+    expect(edited.body).toMatchObject({
+      id: created.body.id,
+      title: created.body.title,
+      sourceName: created.body.sourceName,
+    });
+    expect(Date.parse(edited.body.updatedAt)).toBeGreaterThan(
+      Date.parse(created.body.updatedAt),
+    );
+    expect(JSON.parse(edited.body.summary)).toEqual({
+      format: 'requirements-v1',
+      rows: editedRows,
+    });
+
+    const emptied = await request(app!.getHttpServer())
+      .patch(`/generation-history/${created.body.id}`)
+      .set('Cookie', cookie)
+      .send({ rows: [] })
+      .expect(200);
+    expect(JSON.parse(emptied.body.summary)).toEqual({
+      format: 'requirements-v1',
+      rows: [],
+    });
+    const history = await request(app!.getHttpServer())
+      .get('/generation-history')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(
+      history.body.items.filter(
+        (item: { id: string }) => item.id === created.body.id,
+      ),
+    ).toEqual([
+      {
+        id: created.body.id,
+        title: created.body.title,
+        sourceName: created.body.sourceName,
+        updatedAt: emptied.body.updatedAt,
+        hasSummary: true,
+      },
+    ]);
+  });
+
+  it('rejects foreign edits, invalid payloads and failed writes without changing the original', async () => {
+    const id = randomUUID();
+    await client.query(
+      'INSERT INTO generation_history (id,user_id,title,source_name,summary) VALUES ($1,$2,$3,$4,$5)',
+      [
+        id,
+        userId,
+        'Original generation',
+        'source.txt',
+        '- Feature: Original - Original description',
+      ],
+    );
+    const getOriginal = () =>
+      request(app!.getHttpServer())
+        .get(`/generation-history/${id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+    const original = (await getOriginal()).body;
+    const rows = [
+      {
+        type: 'task',
+        title: 'Change',
+        description: 'Description',
+        metrics: { 'Remaining Work': '1' },
+      },
+    ];
+
+    await request(app!.getHttpServer())
+      .patch(`/generation-history/${id}`)
+      .set('Cookie', otherCookie)
+      .send({ rows })
+      .expect(404);
+    await request(app!.getHttpServer())
+      .patch(`/generation-history/${randomUUID()}`)
+      .set('Cookie', cookie)
+      .send({ rows })
+      .expect(404);
+    await request(app!.getHttpServer())
+      .patch('/generation-history/invalid-id')
+      .set('Cookie', cookie)
+      .send({ rows })
+      .expect(400);
+    for (const body of [
+      {},
+      { rows: [{ ...rows[0], title: '  ' }] },
+      { rows: [{ ...rows[0], metrics: { Priority: '5' } }] },
+      { rows: [{ ...rows[0], metrics: { 'Remaining Work': '-1' } }] },
+      { rows: [{ ...rows[0], description: 'word '.repeat(20_000) }] },
+    ]) {
+      await request(app!.getHttpServer())
+        .patch(`/generation-history/${id}`)
+        .set('Cookie', cookie)
+        .send(body)
+        .expect(400);
+    }
+    expect((await getOriginal()).body).toEqual(original);
+
+    const repository = app!.get(GenerationHistoryRepository);
+    const failedUpdate = vi
+      .spyOn(repository, 'updateEdited')
+      .mockRejectedValueOnce(new Error('Database unavailable'));
+    await request(app!.getHttpServer())
+      .patch(`/generation-history/${id}`)
+      .set('Cookie', cookie)
+      .send({ rows })
+      .expect(503);
+    failedUpdate.mockRestore();
+    expect((await getOriginal()).body).toEqual(original);
+    await request(app!.getHttpServer())
+      .patch(`/generation-history/${id}`)
+      .send({ rows })
+      .expect(401);
+    await request(app!.getHttpServer())
+      .post('/generation-history')
+      .send({ rows })
+      .expect(401);
+
+    const failedCreate = vi
+      .spyOn(repository, 'createEdited')
+      .mockRejectedValueOnce(new Error('Database unavailable'));
+    const before = await client.query(
+      'SELECT count(*) FROM generation_history WHERE user_id=$1',
+      [userId],
+    );
+    await request(app!.getHttpServer())
+      .post('/generation-history')
+      .set('Cookie', cookie)
+      .send({ rows })
+      .expect(503);
+    failedCreate.mockRestore();
+    const after = await client.query(
+      'SELECT count(*) FROM generation_history WHERE user_id=$1',
+      [userId],
+    );
+    expect(after.rows).toEqual(before.rows);
+  });
+
+  it('accepts a 20,000-word edit larger than the default JSON parser limit', async () => {
+    const row = {
+      type: 'feature',
+      title: 'Transcript',
+      description: 'meeting '.repeat(19_999),
+      metrics: {},
+    };
+    const created = await request(app!.getHttpServer())
+      .post('/generation-history')
+      .set('Cookie', cookie)
+      .send({ rows: [row] })
+      .expect(201);
+    expect(JSON.parse(created.body.summary)).toEqual({
+      format: 'requirements-v1',
+      rows: [{ ...row, label: 'Feature' }],
+    });
+    await request(app!.getHttpServer())
+      .patch(`/generation-history/${created.body.id}`)
+      .set('Cookie', cookie)
+      .send({ rows: [{ ...row, description: `${row.description}extra` }] })
+      .expect(400);
+    const unchanged = await request(app!.getHttpServer())
+      .get(`/generation-history/${created.body.id}`)
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(unchanged.body).toEqual(created.body);
   });
 });
