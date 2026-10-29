@@ -19,9 +19,9 @@ describe('Reusable requirement editor modal', () => {
     Array.from(page.querySelectorAll<HTMLButtonElement>('button')).find(
       (item) => item.textContent?.trim() === name || item.getAttribute('aria-label') === name,
     )!;
-  const open = async (id: string | null = 'existing-id', startInEditMode = true) => {
+  const open = async (id: string | null = 'existing-id', startInEditMode = true, source = summary) => {
     const fixture = TestBed.createComponent(RequirementEditor);
-    fixture.componentRef.setInput('summary', summary);
+    fixture.componentRef.setInput('summary', source);
     fixture.componentRef.setInput('startInEditMode', startInEditMode);
     fixture.componentRef.setInput('generationId', id);
     fixture.componentRef.setInput('sourceName', 'Transcript.docx');
@@ -40,6 +40,39 @@ describe('Reusable requirement editor modal', () => {
       providers: [{ provide: GenerationHistoryApi, useValue: { save } }],
     });
   });
+
+  for (const initialEditMode of [true, false]) {
+    it(`collapses multiple requirements when entering edit mode (initial: ${initialEditMode})`, async () => {
+      const { fixture, page, controller } = await open(
+        'existing-id', initialEditMode,
+        `${summary}\n- Feature: Booking - Reserve a room`,
+      );
+      if (!initialEditMode) {
+        button(page, 'Edit requirements').click();
+        await fixture.whenStable();
+      }
+      expect(page.querySelectorAll('button[aria-expanded="false"]').length).toBe(2);
+      expect(page.querySelector('input, textarea')).toBeNull();
+      expect(page.querySelector('[data-requirement-list]')?.textContent).toContain('Find rooms');
+      expect(page.querySelector('[data-requirement-list]')?.textContent).toContain('Priority: 1');
+      expect(page.querySelector('[data-requirement-list]')?.textContent).toContain('Effort: 5');
+      button(page, 'Edit Feature: Booking').click();
+      await fixture.whenStable();
+      expect(page.querySelector<HTMLInputElement>('input[aria-label="Title"]')?.value).toBe('Booking');
+      controller.add();
+      await fixture.whenStable();
+      expect(controller.selected()?.isNew).toBe(true);
+      expect(page.querySelector('input[aria-label="Title"]')).not.toBeNull();
+      fixture.componentRef.setInput('cancelToView', true);
+      button(page, 'Cancel').click();
+      await fixture.whenStable();
+      button(page, 'Discard changes').click();
+      await fixture.whenStable();
+      button(page, 'Edit requirements').click();
+      await fixture.whenStable();
+      expect(page.querySelector('button[aria-expanded="true"]')).toBeNull();
+    });
+  }
 
   it('keeps the two-column Dashboard modal layout and displays generated values', async () => {
     const { page } = await open();

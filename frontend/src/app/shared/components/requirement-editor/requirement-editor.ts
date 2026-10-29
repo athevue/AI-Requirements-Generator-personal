@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { METRIC_COLUMNS } from '../../../features/requirements-export/requirements-export';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -23,7 +24,6 @@ import {
   REQUIREMENT_TYPES,
   RequirementEditorController,
 } from './requirement-editor-controller';
-import { METRIC_COLUMNS } from '../../../features/requirements-export/requirements-export';
 import {
   buildRequirementsCsv,
   downloadRequirementsCsv,
@@ -83,7 +83,7 @@ export class RequirementEditor implements OnInit, AfterViewInit {
   ngOnInit(): void {
     this.persistedSummary = this.summary();
     this.controller.load(this.persistedSummary);
-    this.editMode.set(this.startInEditMode());
+    if (this.startInEditMode()) this.startEditing();
   }
 
   protected exportRequirements(): void {
@@ -99,6 +99,12 @@ export class RequirementEditor implements OnInit, AfterViewInit {
     return METRIC_COLUMNS.filter((name) => metrics[name])
       .map((name) => `${name}: ${metrics[name]}`)
       .join(' · ');
+  }
+
+  protected startEditing(): void {
+    const items = this.controller.items();
+    this.controller.select(items.length === 1 ? items[0].id : null);
+    this.editMode.set(true);
   }
 
   protected startDrag(event: DragEvent, id: string): void {

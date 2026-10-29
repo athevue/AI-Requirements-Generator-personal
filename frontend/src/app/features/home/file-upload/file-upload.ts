@@ -53,32 +53,25 @@ export class FileUpload {
   private addFiles(fileList: FileList | null): void {
     if (!fileList?.length) return;
 
-    const files = [...this.files()];
-    const errors: string[] = [];
-
-    for (const file of Array.from(fileList)) {
-      const extension = file.name.split('.').pop()?.toLowerCase();
-      if (extension !== 'txt' && extension !== 'pdf' && extension !== 'docx') {
-        errors.push(`${file.name}: choose a TXT, PDF, or DOCX file.`);
-        continue;
-      }
-
-      if (file.size > MAX_FILE_SIZE) {
-        errors.push(`${file.name}: the file must be 10 MB or smaller.`);
-        continue;
-      }
-
-      const alreadyAdded = files.some(
-        (existingFile) =>
-          existingFile.name === file.name &&
-          existingFile.size === file.size &&
-          existingFile.lastModified === file.lastModified,
-      );
-      if (!alreadyAdded) files.push(file);
+    if (fileList.length > 1) {
+      this.errors.set(['Choose one document at a time.']);
+      return;
     }
 
-    this.files.set(files);
-    this.errors.set(errors);
-    this.filesChanged.emit(files);
+    const file = fileList[0];
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (extension !== 'txt' && extension !== 'pdf' && extension !== 'docx') {
+      this.errors.set([`${file.name}: choose a TXT, PDF, or DOCX file.`]);
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      this.errors.set([`${file.name}: the file must be 10 MB or smaller.`]);
+      return;
+    }
+
+    this.files.set([file]);
+    this.errors.set([]);
+    this.filesChanged.emit([file]);
   }
 }
