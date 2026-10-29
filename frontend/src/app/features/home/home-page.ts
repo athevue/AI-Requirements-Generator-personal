@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { API_URL, AuthService } from '../../core/services/auth.service';
 import { RequirementsContent } from '../../shared/components/requirements-content/requirements-content';
 import { FileUpload } from './file-upload/file-upload';
+import { normalizeGeneratedSummary } from '../requirements-export/structured-requirements';
 import {
   buildRequirementsCsv,
   downloadRequirementsCsv,
@@ -89,7 +90,7 @@ export class HomePage {
     this.editStatus.set('Last change undone.');
   }
 
-  // Turn each line of the summary into a row for the results panel
+  // Both structured generations and legacy text use the same editor/display rows.
   protected readonly requirementRows = computed(() => {
     const saved = this.savedRows();
     if (saved !== null) return saved;
@@ -349,13 +350,11 @@ export class HomePage {
 
       const result = await response.json();
 
-      if (typeof result.summary !== 'string') {
-        throw new Error('The backend returned an unexpected response.');
-      }
+      const summary = normalizeGeneratedSummary(result.summary);
 
       this.savedRows.set(null);
       this.editStatus.set('');
-      this.generatedSummary.set(result.summary);
+      this.generatedSummary.set(summary);
       if (result.saved === true && typeof result.entry?.id === 'string') {
         this.savedDraft = { id: result.entry.id, source };
       }

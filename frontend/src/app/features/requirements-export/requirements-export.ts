@@ -1,3 +1,5 @@
+import { structuredRequirementRows } from './structured-requirements';
+
 export const METRIC_COLUMNS = [
   'Priority',
   'Effort',
@@ -20,6 +22,21 @@ export interface RequirementsCsv {
 }
 
 export function parseRequirementRows(summary: string): RequirementRow[] {
+  if (summary.trimStart().startsWith('{')) {
+    try {
+      return structuredRequirementRows(JSON.parse(summary));
+    } catch {
+      return [
+        {
+          type: 'text',
+          label: '',
+          title: '',
+          description: 'Saved requirements could not be read. Please generate them again.',
+          metrics: {},
+        },
+      ];
+    }
+  }
   const rows: RequirementRow[] = [];
   for (const line of summary.split(/\r?\n/)) {
     const text = line.trim();
@@ -80,7 +97,7 @@ export function buildRequirementsCsv(
     const titles = ['', '', ''];
     titles[info.level - 1] = row.title.trim();
     const metrics = METRIC_COLUMNS.map((name) =>
-      name === 'Priority' ? row.metrics[name]?.trim() || '2' : row.metrics[name] ?? '',
+      name === 'Priority' ? row.metrics[name]?.trim() || '2' : (row.metrics[name] ?? ''),
     );
     lines.push(
       [info.workItemType, ...titles, row.description.trim(), ...metrics].map(escape).join(','),
