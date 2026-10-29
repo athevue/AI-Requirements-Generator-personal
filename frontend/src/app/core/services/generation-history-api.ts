@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { API_URL } from './auth.service';
+import type { RequirementRow } from '../../features/requirements-export/requirements-export';
 
 export interface HistoryEntry {
   id: string;
@@ -23,6 +24,21 @@ export interface HistoryPage {
 @Injectable({ providedIn: 'root' })
 export class GenerationHistoryApi {
   private readonly http = inject(HttpClient);
+
+  save(id: string | null, rows: RequirementRow[], sourceName = 'Text description') {
+    const options = { withCredentials: true, timeout: 15000 };
+    return id
+      ? this.http.patch<HistoryDetail>(
+          `${API_URL}/generation-history/${encodeURIComponent(id)}`,
+          { rows },
+          options,
+        )
+      : this.http.post<HistoryDetail>(
+          `${API_URL}/generation-history`,
+          { rows, sourceName },
+          options,
+        );
+  }
 
   get(id: string) {
     return this.http.get<HistoryDetail>(`${API_URL}/generation-history/${encodeURIComponent(id)}`, {

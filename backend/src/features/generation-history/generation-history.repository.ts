@@ -37,6 +37,42 @@ export class GenerationHistoryRepository {
     return entry;
   }
 
+  async createEdited(
+    userId: string,
+    title: string,
+    sourceName: string,
+    summary: string,
+  ) {
+    const [entry] = await this.db
+      .insert(generationHistory)
+      .values({ userId, title, sourceName, summary })
+      .returning({
+        id: generationHistory.id,
+        title: generationHistory.title,
+        sourceName: generationHistory.sourceName,
+        updatedAt: generationHistory.updatedAt,
+        summary: generationHistory.summary,
+      });
+    return entry;
+  }
+
+  async updateEdited(userId: string, id: string, summary: string) {
+    const [entry] = await this.db
+      .update(generationHistory)
+      .set({ summary, updatedAt: sql`clock_timestamp()` })
+      .where(
+        and(eq(generationHistory.id, id), eq(generationHistory.userId, userId)),
+      )
+      .returning({
+        id: generationHistory.id,
+        title: generationHistory.title,
+        sourceName: generationHistory.sourceName,
+        updatedAt: generationHistory.updatedAt,
+        summary: generationHistory.summary,
+      });
+    return entry;
+  }
+
   async detail(userId: string, id: string) {
     const [entry] = await this.db
       .select({

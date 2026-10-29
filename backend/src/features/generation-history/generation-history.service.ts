@@ -5,11 +5,58 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { GenerationHistoryRepository } from './generation-history.repository.js';
+import {
+  type RequirementRow,
+  serializeRequirementRows,
+} from './requirement-rows.js';
 
 @Injectable()
 export class GenerationHistoryService {
   private readonly logger = new Logger(GenerationHistoryService.name);
   constructor(private readonly repository: GenerationHistoryRepository) {}
+
+  async createEdited(
+    userId: string,
+    rows: RequirementRow[],
+    sourceName: string,
+  ) {
+    const title =
+      rows
+        .find((row) => row.type !== 'text')
+        ?.title.trim()
+        .slice(0, 160) || 'Edited requirements';
+    try {
+      const entry = await this.repository.createEdited(
+        userId,
+        title,
+        sourceName,
+        serializeRequirementRows(rows),
+      );
+      if (!entry) throw new Error('Generation unavailable');
+      return entry;
+    } catch {
+      throw new ServiceUnavailableException(
+        'Unable to save requirements. Please try again.',
+      );
+    }
+  }
+
+  async updateEdited(userId: string, id: string, rows: RequirementRow[]) {
+    let entry;
+    try {
+      entry = await this.repository.updateEdited(
+        userId,
+        id,
+        serializeRequirementRows(rows),
+      );
+    } catch {
+      throw new ServiceUnavailableException(
+        'Unable to save requirements. Please try again.',
+      );
+    }
+    if (!entry) throw new NotFoundException('Generation not found');
+    return entry;
+  }
 
   async requireOwned(userId: string, id: string) {
     let entry;
