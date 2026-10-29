@@ -39,7 +39,7 @@
               role="tooltip"
               class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
             >
-              Type your project details or upload a file.
+              Type or paste a project description, meeting notes, or a meeting transcript, or upload a file.
             </div>
           </div>
         </div>
@@ -54,22 +54,22 @@
         >
           <div class="flex shrink-0 flex-col md:min-h-36 md:flex-1">
             <label for="source-text" class="mb-1 block text-sm font-semibold text-ink"
-              >Project description</label
+              >Source text</label
             >
             <textarea
               id="source-text"
               aria-describedby="source-hint source-count"
               class="min-h-16 h-16 w-full resize-none md:h-auto md:flex-1 rounded-md border border-line bg-white px-4 py-3 text-sm leading-6 text-ink placeholder:text-slate-400 focus:border-link focus:outline-none"
-              placeholder="Describe the software you want to build, its users, and what it should do..."
+              placeholder="Type or paste a project description, meeting notes, or a meeting transcript..."
               [value]="sourceText()"
               (input)="sourceText.set($any($event.target).value)"
             ></textarea>
             <div class="mt-1 flex flex-wrap justify-between gap-1 text-xs text-slate-500">
               <p id="source-hint" class="sr-only xl:not-sr-only">
-                Enter or paste your project details here.
+                Enter a project description, meeting notes, or a meeting transcript here.
               </p>
               <p id="source-count" class="ml-auto tabular-nums">
-                {{ sourceWordCount().toLocaleString('en-US') }} / 1,000 words
+                {{ sourceWordCount().toLocaleString('en-US') }} / 5,000 words
               </p>
             </div>
           </div>
