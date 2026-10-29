@@ -8,7 +8,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 // Admins manage regular accounts. Root is the one account created during
-// setup; it signs in with a username and can't be demoted or deleted.
+// setup; it signs in with a username and can't be demoted or disabled.
 export const userRole = pgEnum('user_role', ['user', 'admin', 'root']);
 
 // Accounts created through the signup page, plus the root account.
@@ -20,9 +20,9 @@ export const users = pgTable('users', {
   // DOES NOT store the plain password, only its bcrypt hash
   passwordHash: text('password_hash').notNull(),
   role: userRole('role').notNull().default('user'),
-  // Set when an admin deletes the account. The row stays so past changes
-  // still show who made them, but the account can't sign in.
-  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  // Set when an admin disables the account; cleared when it's enabled again.
+  // A disabled account keeps its data but can't sign in.
+  disabledAt: timestamp('disabled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

@@ -1,7 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, type ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { type Account, AdminApi } from '../../core/services/admin-api';
 import { AuthService } from '../../core/services/auth.service';
+
+type EditableRole = 'user' | 'admin';
+type Status = 'active' | 'disabled';
 
 const ROLE_LABELS: Record<Account['role'], string> = {
   user: 'User',
@@ -9,8 +12,24 @@ const ROLE_LABELS: Record<Account['role'], string> = {
   root: 'Root',
 };
 
-// Lets admins and root promote users, remove admin privileges (root only),
-// and delete regular users. The backend enforces the same rules.
+// The roles an account can be given, with what each one allows
+const ROLE_OPTIONS: { value: EditableRole; label: string; description: string }[] = [
+  { value: 'user', label: 'User', description: 'Can generate, review and export requirements.' },
+  { value: 'admin', label: 'Admin', description: 'Can also manage user accounts.' },
+];
+
+const STATUS_OPTIONS: { value: Status; label: string; description: string }[] = [
+  { value: 'active', label: 'Active', description: 'Can sign in and use the app.' },
+  {
+    value: 'disabled',
+    label: 'Disabled',
+    description: "Can't sign in. Their data is kept, and the account can be enabled again.",
+  },
+];
+
+// Lets admins and root edit an account's role and status (active or disabled).
+// Only root can edit admins, and nobody can edit root.
+// The backend enforces the same rules.
 @Component({
   imports: [DatePipe],
   selector: 'app-account-management-page',
@@ -20,13 +39,32 @@ export class AccountManagementPage {
   private readonly api = inject(AdminApi);
   protected readonly me = inject(AuthService).currentUser;
   protected readonly roleLabels = ROLE_LABELS;
+  protected readonly roleOptions = ROLE_OPTIONS;
+  protected readonly statusOptions = STATUS_OPTIONS;
 
   protected readonly accounts = signal<Account[]>([]);
   protected readonly loading = signal(false);
   protected readonly loadError = signal('');
-  protected readonly actionError = signal('');
   protected readonly notice = signal('');
-  protected readonly busyId = signal(''); // the account an action is running on
+
+  // The account being edited and the values picked in the dialog
+  protected readonly editing = signal<Account | null>(null);
+  protected readonly selectedRole = signal<EditableRole>('user');
+  protected readonly selectedStatus = signal<Status>('active');
+  protected readonly dialogError = signal('');
+  protected readonly saving = signal(false);
+  private readonly dialogElement =
+    viewChild.required<ElementRef<HTMLDialogElement>>('accountDialog');
+
+  // True when something in the dialog differs from the saved account
+  protected readonly hasChanges = computed(() => {
+    const account = this.editing();
+    if (!account) return false;
+    return (
+      this.selectedRole() !== account.role ||
+      (this.selectedStatus() === 'disabled') !== account.disabled
+    );
+  });
 
   constructor() {
     void this.load();
@@ -44,63 +82,92 @@ export class AccountManagementPage {
     }
   }
 
-  // Which buttons a row shows. Root and the signed-in account get none.
-  protected canPromote(account: Account): boolean {
-    return account.role === 'user';
-  }
-  protected canRemoveAdmin(account: Account): boolean {
+  // Regular users can be edited by admins and root; admins only by root.
+  // Root is never editable.
+  protected canEdit(account: Account): boolean {
+    if (account.role === 'user') return true;
     return account.role === 'admin' && this.me()?.role === 'root';
   }
-  protected canDelete(account: Account): boolean {
-    return account.role === 'user';
+
+  // Why a row's edit icon is grayed out
+  protected protectedReason(account: Account): string {
+    return account.role === 'root'
+      ? 'The root account is protected'
+      : 'Only root can edit administrators';
   }
 
-  protected promote(account: Account): Promise<void> {
-    return this.run(
-      account,
-      `Make ${account.email} an administrator?`,
-      () => this.api.changeRole(account.id, 'admin'),
-      `${account.email} is now an administrator.`,
-    );
-  }
-
-  protected removeAdmin(account: Account): Promise<void> {
-    return this.run(
-      account,
-      `Remove administrator privileges from ${account.email}?`,
-      () => this.api.changeRole(account.id, 'user'),
-      `${account.email} is now a regular user.`,
-    );
-  }
-
-  protected remove(account: Account): Promise<void> {
-    return this.run(
-      account,
-      `Delete ${account.email}? They will no longer be able to sign in.`,
-      () => this.api.deleteAccount(account.id),
-      `${account.email} was deleted.`,
-    );
-  }
-
-  // Asks for confirmation, runs the action, then reloads the list
-  private async run(
-    account: Account,
-    question: string,
-    action: () => Promise<void>,
-    success: string,
-  ): Promise<void> {
-    if (!window.confirm(question)) return;
-    this.busyId.set(account.id);
-    this.actionError.set('');
+  protected openEditDialog(account: Account): void {
+    this.selectedRole.set(account.role === 'admin' ? 'admin' : 'user');
+    this.selectedStatus.set(account.disabled ? 'disabled' : 'active');
+    this.dialogError.set('');
     this.notice.set('');
+    this.editing.set(account);
+    this.dialogElement().nativeElement.showModal();
+  }
+
+  protected closeDialog(): void {
+    if (this.saving()) return;
+    this.dialogElement().nativeElement.close();
+  }
+
+  // The native dialog closed (Cancel, the X, Escape, or after saving)
+  protected onDialogClosed(): void {
+    this.editing.set(null);
+  }
+
+  // Escape closes the dialog, except while changes are being saved
+  protected onDialogCancel(event: Event): void {
+    if (this.saving()) event.preventDefault();
+  }
+
+  protected selectRole(event: Event): void {
+    this.selectedRole.set((event.target as HTMLSelectElement).value as EditableRole);
+  }
+
+  protected selectStatus(event: Event): void {
+    this.selectedStatus.set((event.target as HTMLSelectElement).value as Status);
+  }
+
+  protected roleDescription(role: EditableRole): string {
+    return ROLE_OPTIONS.find((option) => option.value === role)?.description ?? '';
+  }
+
+  protected statusDescription(status: Status): string {
+    return STATUS_OPTIONS.find((option) => option.value === status)?.description ?? '';
+  }
+
+  // Saves whatever changed. On success closes the dialog and reloads the list;
+  // on failure keeps the dialog open and shows the error inside it.
+  protected async save(): Promise<void> {
+    const account = this.editing();
+    if (!account || !this.hasChanges() || this.saving()) return;
+    const role = this.selectedRole();
+    const disabled = this.selectedStatus() === 'disabled';
+
+    this.saving.set(true);
+    this.dialogError.set('');
     try {
-      await action();
-      this.notice.set(success);
-      await this.load();
+      // An account can't be an admin and disabled at once, so enable before
+      // a role change, and change the role before disabling
+      const statusChanged = disabled !== account.disabled;
+      if (statusChanged && !disabled) {
+        await this.api.setDisabled(account.id, false);
+      }
+      if (role !== account.role) {
+        await this.api.changeRole(account.id, role);
+      }
+      if (statusChanged && disabled) {
+        await this.api.setDisabled(account.id, true);
+      }
+      this.saving.set(false);
+      this.closeDialog();
+      this.notice.set(`Saved changes to ${account.email}.`);
     } catch (err) {
-      this.actionError.set(err instanceof Error ? err.message : 'Something went wrong.');
+      this.dialogError.set(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
-      this.busyId.set('');
+      this.saving.set(false);
+      // Refresh either way, in case the first change saved before the second failed
+      await this.load();
     }
   }
 }

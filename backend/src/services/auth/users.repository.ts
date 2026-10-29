@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { Database } from '../../database/database.types.js';
 import { users, type NewUser, type User } from '../../database/schema/index.js';
 
@@ -33,17 +33,17 @@ export class UsersRepository {
     return created;
   }
 
-  // Accounts that haven't been deleted, oldest first (Account Management page)
-  listActive() {
+  // Every account, including disabled ones, oldest first (Account Management page)
+  listAll() {
     return this.db
       .select({
         id: users.id,
         email: users.email,
         role: users.role,
+        disabledAt: users.disabledAt,
         createdAt: users.createdAt,
       })
       .from(users)
-      .where(isNull(users.deletedAt))
       .orderBy(asc(users.createdAt));
   }
 
@@ -56,11 +56,13 @@ export class UsersRepository {
     return updated;
   }
 
-  // Keeps the row so past changes still show who made them
-  async softDelete(id: string): Promise<void> {
-    await this.db
+  // Disables (a date) or enables (null) an account. The row and its data stay.
+  async setDisabledAt(id: string, disabledAt: Date | null): Promise<User> {
+    const [updated] = await this.db
       .update(users)
-      .set({ deletedAt: new Date() })
-      .where(eq(users.id, id));
+      .set({ disabledAt })
+      .where(eq(users.id, id))
+      .returning();
+    return updated;
   }
 }
