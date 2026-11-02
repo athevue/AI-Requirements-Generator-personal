@@ -45,6 +45,8 @@ export class RequirementEditorController {
   readonly selectedId = signal<string | null>(null);
   readonly error = signal('');
   readonly status = signal('');
+  readonly lastMove = signal<{ id: string } | null>(null);
+  readonly validationAttempted = signal(false);
   private readonly history = signal<Snapshot[]>([]);
   private baseline = '';
   private sequence = 0;
@@ -70,6 +72,8 @@ export class RequirementEditorController {
   });
 
   load(summary: string): void {
+    this.lastMove.set(null);
+    this.validationAttempted.set(false);
     this.sequence = 0;
     let feature: string | null = null;
     let backlog: string | null = null;
@@ -260,6 +264,7 @@ export class RequirementEditorController {
     }
     this.items.set([...remaining.slice(0, insertAt), ...moving, ...remaining.slice(insertAt)]);
     this.error.set('');
+    this.lastMove.set({ id: selected.id });
     this.status.set('Requirement and its children moved.');
   }
 
@@ -273,6 +278,8 @@ export class RequirementEditorController {
     this.remember();
     this.items.set(items);
     this.error.set('');
+    this.selectedId.set(id);
+    this.lastMove.set({ id });
     this.status.set('Requirement and its children moved.');
   }
 
@@ -365,7 +372,35 @@ export class RequirementEditorController {
     return 'Select a requirement type.';
   }
 
+  requiresParent(item: EditorItem): boolean {
+    return item.row.type === 'backlog item' || item.row.type === 'task';
+  }
+
+  requiredFieldErrors(
+    item: EditorItem,
+  ): Partial<Record<'type' | 'title' | 'description' | 'parent', string>> {
+    const errors: Partial<Record<'type' | 'title' | 'description' | 'parent', string>> = {};
+    if (!['feature', 'backlog item', 'task', 'text'].includes(item.row.type)) {
+      errors.type = 'Select a type.';
+    }
+    if (item.row.type !== 'text' && !item.row.title.trim()) errors.title = 'Enter a title.';
+    if ((item.isNew || item.row.type === 'text') && !item.row.description.trim()) {
+      errors.description =
+        item.row.type === 'text'
+          ? 'Enter text for this note.'
+          : 'Enter a description for this new requirement.';
+    }
+    const placement = this.placementError(item);
+    if (placement) errors.parent = placement;
+    return errors;
+  }
+
+  fieldError(item: EditorItem, field: 'type' | 'title' | 'description' | 'parent'): string {
+    return this.validationAttempted() ? (this.requiredFieldErrors(item)[field] ?? '') : '';
+  }
+
   validate(): EditorValidation | null {
+    this.validationAttempted.set(true);
     // The persistence format stores the ordered rows. Check that reopening those
     // rows will infer the same parents, including around legacy standalone items.
     const inferredParents = new Map<string, string | null>();
@@ -384,16 +419,7 @@ export class RequirementEditorController {
       }
     }
     for (const item of this.items()) {
-      let message = '';
-      if (!['feature', 'backlog item', 'task', 'text'].includes(item.row.type)) {
-        message = 'Select a type.';
-      } else if (!(item.row.type === 'text' ? item.row.description : item.row.title).trim()) {
-        message = item.row.type === 'text' ? 'Enter text for this note.' : 'Enter a title.';
-      } else if (item.isNew && !item.row.description.trim()) {
-        message = 'Enter a description for this new requirement.';
-      } else {
-        message = this.placementError(item);
-      }
+      let message = Object.values(this.requiredFieldErrors(item)).join(' ');
       if (
         !message &&
         inferredParents.has(item.id) &&

@@ -88,13 +88,13 @@ describe('Requirement editor controller', () => {
   it('requires explicit type, title, and description for an added item', () => {
     controller.add();
     expect(controller.selected()?.row.type).toBe('');
-    expect(controller.validate()?.message).toBe('Select a type.');
+    expect(controller.validate()?.message).toBe('Select a type. Enter a title. Enter a description for this new requirement.');
     controller.updateField('type', 'backlog item');
     controller.updateField('title', '   ');
-    expect(controller.validate()?.message).toBe('Enter a title.');
+    expect(controller.validate()?.message).toContain('Enter a title. Enter a description for this new requirement.');
     controller.updateField('title', 'Availability');
     controller.updateField('description', ' \n ');
-    expect(controller.validate()?.message).toBe('Enter a description for this new requirement.');
+    expect(controller.validate()?.message).toContain('Enter a description for this new requirement.');
     controller.updateField('description', 'Display live availability');
     controller.moveTo(controller.items()[0].id);
     expect(controller.validate()).toBeNull();

@@ -63,6 +63,7 @@
         (dragleave)="leaveDragViewport($event)"
         (drop)="endDrag()"
         data-requirement-list
+        style="overflow-anchor: none"
         role="region"
         aria-label="Requirement editor"
         tabindex="0"
@@ -71,6 +72,7 @@
         @for (item of controller.tree(); track item.id) {
           <article
             [attr.data-item-id]="item.id"
+            [class.requirement-moved]="movedId() === item.id"
             [attr.data-selected]="controller.selectedId() === item.id"
             [class]="
               controller.selectedId() === item.id
@@ -146,6 +148,9 @@
                     }
                   }
                 </span>
+                @if (movedId() === item.id) {
+                  <span class="rounded bg-sky-100 px-1.5 text-xs font-semibold text-link">Moved</span>
+                }
                 @if (item.isNew) {
                   <span class="rounded bg-sky-50 px-1.5 text-xs text-link">New</span>
                 }
@@ -172,9 +177,16 @@
                 <fieldset [disabled]="saving()" class="min-w-0 space-y-3">
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <label class="block text-xs font-semibold"
-                      >Type
+                      >Type <span class="text-red-600" aria-hidden="true">*</span>
                       <select
                         aria-label="Type"
+                        [attr.aria-invalid]="controller.fieldError(item, 'type') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          controller.fieldError(item, 'type') ? item.id + '-type-error' : null
+                        "
+                        [style.border-color]="
+                          controller.fieldError(item, 'type') ? '#dc2626' : null
+                        "
                         [ngModel]="item.row.type"
                         (ngModelChange)="controller.updateField('type', $event)"
                         (blur)="controller.endEditGroup()"
@@ -189,17 +201,45 @@
                           <option value="text">Note</option>
                         }
                       </select>
+                      @if (controller.fieldError(item, 'type'); as message) {
+                        <span
+                          [id]="item.id + '-type-error'"
+                          class="mt-1 block text-xs font-normal text-red-700"
+                          >{{ message }}</span
+                        >
+                      }
                     </label>
                     <label class="block text-xs font-semibold"
                       >Parent
+                      @if (controller.requiresParent(item)) {
+                        <span class="text-red-600" aria-hidden="true">*</span>
+                      }
                       <select
                         aria-label="Parent"
-                        [disabled]="item.row.type === 'text'"
+                        [attr.aria-invalid]="controller.fieldError(item, 'parent') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          controller.fieldError(item, 'parent') ? item.id + '-parent-error' : null
+                        "
+                        [style.border-color]="
+                          controller.fieldError(item, 'parent') ? '#dc2626' : null
+                        "
+                        [disabled]="!controller.requiresParent(item) && !item.parentId"
+                        [required]="controller.requiresParent(item)"
                         [ngModel]="item.parentId ?? ''"
                         (ngModelChange)="controller.moveTo($event || null)"
                         class="mt-1 w-full rounded border border-line bg-white px-2.5 py-2 text-sm font-normal"
                       >
-                        <option value="">Top level</option>
+                        <option value="">
+                          {{
+                            controller.requiresParent(item)
+                              ? 'Select a parent'
+                              : item.row.type === 'feature'
+                                ? 'No parent required — top level'
+                                : item.row.type === 'text'
+                                  ? 'Top level'
+                                  : 'Select a type first'
+                          }}
+                        </option>
                         @if (!currentParentIsOption()) {
                           <option [value]="item.parentId" disabled>
                             {{ parentLabel() }} (choose a compatible parent)
@@ -211,9 +251,16 @@
                           </option>
                         }
                       </select>
+                      @if (controller.fieldError(item, 'parent'); as message) {
+                        <span
+                          [id]="item.id + '-parent-error'"
+                          class="mt-1 block text-xs font-normal text-red-700"
+                          >{{ message }}</span
+                        >
+                      }
                     </label>
                   </div>
-                  @if (controller.placementError(item); as placementError) {
+                  @if (!controller.fieldError(item, 'parent') && controller.placementError(item); as placementError) {
                     <p class="text-xs text-amber-800">{{ placementError }}</p>
                   }
                   @if (item.row.type !== 'text') {
@@ -221,6 +268,13 @@
                       >Title <span class="text-red-600" aria-hidden="true">*</span>
                       <input
                         aria-label="Title"
+                        [attr.aria-invalid]="controller.fieldError(item, 'title') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          controller.fieldError(item, 'title') ? item.id + '-title-error' : null
+                        "
+                        [style.border-color]="
+                          controller.fieldError(item, 'title') ? '#dc2626' : null
+                        "
                         required
                         maxlength="500"
                         [ngModel]="item.row.title"
@@ -228,15 +282,31 @@
                         (blur)="controller.endEditGroup()"
                         class="mt-1 w-full rounded border border-line px-2.5 py-2 text-sm font-normal"
                       />
+                      @if (controller.fieldError(item, 'title'); as message) {
+                        <span
+                          [id]="item.id + '-title-error'"
+                          class="mt-1 block text-xs font-normal text-red-700"
+                          >{{ message }}</span
+                        >
+                      }
                     </label>
                   }
                   <label class="block text-xs font-semibold"
                     >{{ item.row.type === 'text' ? 'Text' : 'Description' }}
-                    @if (item.isNew) {
-                      <span class="text-red-600" aria-hidden="true">*</span>
-                    }
+                    <span class="text-red-600" aria-hidden="true">*</span>
                     <textarea
                       [attr.aria-label]="item.row.type === 'text' ? 'Text' : 'Description'"
+                      [attr.aria-invalid]="
+                        controller.fieldError(item, 'description') ? 'true' : null
+                      "
+                      [attr.aria-describedby]="
+                        controller.fieldError(item, 'description')
+                          ? item.id + '-description-error'
+                          : null
+                      "
+                      [style.border-color]="
+                        controller.fieldError(item, 'description') ? '#dc2626' : null
+                      "
                       [required]="item.isNew || item.row.type === 'text'"
                       [ngModel]="item.row.description"
                       (ngModelChange)="controller.updateField('description', $event)"
@@ -244,6 +314,13 @@
                       rows="4"
                       class="mt-1 w-full resize-y rounded border border-line px-2.5 py-2 text-sm font-normal"
                     ></textarea>
+                    @if (controller.fieldError(item, 'description'); as message) {
+                      <span
+                        [id]="item.id + '-description-error'"
+                        class="mt-1 block text-xs font-normal text-red-700"
+                        >{{ message }}</span
+                      >
+                    }
                   </label>
                   @if (controller.editableMetrics(item.row.type).length) {
                     <div class="grid grid-cols-2 gap-3">
@@ -416,7 +493,7 @@
             : 'Your changes will be discarded if you close the editor.'
       }}
     </p>
-    <div class="mt-6 flex justify-center gap-3">
+    <div class="mt-6 flex justify-end gap-3">
       <button
         type="button"
         autofocus
