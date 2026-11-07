@@ -5,6 +5,41 @@ describe('SummaryService OpenRouter', () => {
   const fetchMock = vi.fn();
   const record = vi.fn();
   const requireOwned = vi.fn();
+  const ollamaDocument = {
+    schemaVersion: 1,
+    title: 'Room Booking',
+    description: 'Book rooms.',
+    features: [
+      {
+        title: 'Room Booking',
+        description: 'Book rooms.',
+        priority: 1,
+        effort: 3,
+        businessValue: 80,
+        timeCriticality: 50,
+        pbis: [
+          {
+            id: 'PBI-1',
+            title: 'Create a booking',
+            description: 'Create a room booking.',
+            priority: 1,
+            effort: 3,
+            businessValue: 80,
+            timeCriticality: 50,
+            dependsOn: [],
+            tasks: [
+              {
+                title: 'Add booking form',
+                description: 'Implement the booking form.',
+                priority: 1,
+                remainingWork: 4,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
   function service() {
     return new SummaryService({
       record,
@@ -134,6 +169,49 @@ describe('SummaryService OpenRouter', () => {
     succeed();
     await service().summarize('text', 'user-1');
     expect(body().models).toEqual(['primary', 'backup']);
+  });
+  it('provides Ollama with the shared prompt and provider schema', () => {
+    expect(service().getOllamaConfig()).toEqual({
+      systemPrompt: expect.stringContaining('Return ONLY one JSON object'),
+      schema: expect.objectContaining({
+        required: ['schemaVersion', 'title', 'description', 'features'],
+      }),
+    });
+  });
+  it('validates and saves an Ollama result to the signed-in user history', async () => {
+    const output = JSON.stringify(ollamaDocument);
+    await expect(
+      service().saveOllamaResult(output, 'user-1', 'notes.txt'),
+    ).resolves.toMatchObject({
+      title: 'Room Booking',
+      summary: ollamaDocument,
+      saved: true,
+    });
+    expect(record).toHaveBeenCalledWith(
+      'user-1',
+      'Room Booking',
+      'notes.txt',
+      output,
+      undefined,
+    );
+  });
+  it('checks ownership and rejects invalid Ollama output without saving', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    await expect(
+      service().saveOllamaResult(
+        JSON.stringify(ollamaDocument),
+        'user-1',
+        'notes.txt',
+        id,
+      ),
+    ).resolves.toMatchObject({ saved: true });
+    expect(requireOwned).toHaveBeenCalledWith('user-1', id);
+
+    record.mockClear();
+    await expect(
+      service().saveOllamaResult('not JSON', 'user-1'),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(record).not.toHaveBeenCalled();
   });
   it('sends PDF bytes in the OpenRouter file format', async () => {
     succeed();

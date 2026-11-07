@@ -1,4 +1,9 @@
-import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { GenerationHistoryService } from '../../features/generation-history/generation-history.service.js';
 import {
   parseRequirementsDocument,
@@ -65,6 +70,43 @@ export class SummaryService {
       generationId,
     );
   }
+
+  getOllamaConfig() {
+    return {
+      systemPrompt: SUMMARY_INSTRUCTIONS,
+      schema: PROVIDER_REQUIREMENTS_SCHEMA,
+    };
+  }
+
+  async saveOllamaResult(
+    output: string,
+    userId: string,
+    sourceName = 'Text description',
+    generationId?: string,
+  ) {
+    if (generationId) await this.history.requireOwned(userId, generationId);
+
+    let summary;
+    try {
+      summary = parseRequirementsDocument(output);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      throw new BadRequestException(
+        `Ollama returned invalid requirements: ${error.message}`,
+      );
+    }
+
+    const title = summary.title.trim();
+    const save = await this.history.record(
+      userId,
+      title,
+      sourceName,
+      JSON.stringify(summary),
+      generationId,
+    );
+    return { title, summary, ...save };
+  }
+
   private async generateAndSave(
     content: SummaryContent,
     userId: string,

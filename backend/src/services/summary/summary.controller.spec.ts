@@ -10,27 +10,80 @@ describe('SummaryController uploads', () => {
   // Fake service responses so tests do not call Gemini
   const summarize = vi.fn().mockResolvedValue({ summary: 'Text summary' });
   const summarizePdf = vi.fn().mockResolvedValue({ summary: 'PDF summary' });
+  const getOllamaConfig = vi.fn().mockReturnValue({
+    systemPrompt: 'instructions',
+    schema: {},
+  });
+  const saveOllamaResult = vi.fn().mockResolvedValue({ title: 'Saved' });
   const controller = new SummaryController({
     summarize,
     summarizePdf,
+    getOllamaConfig,
+    saveOllamaResult,
   } as unknown as SummaryService);
 
   // Clear previous calls so each test runs independently
   beforeEach(() => vi.clearAllMocks());
 
+  it('returns shared Ollama generation instructions and schema', () => {
+    expect(controller.getOllamaConfig()).toEqual({
+      systemPrompt: 'instructions',
+      schema: {},
+    });
+  });
+
+  it('validates and saves a local Ollama result', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    await controller.saveOllamaResult(request, {
+      output: ' {"requirements":true} ',
+      sourceName: 'notes.txt',
+      generationId: id,
+    });
+    expect(saveOllamaResult).toHaveBeenCalledWith(
+      '{"requirements":true}',
+      'user-1',
+      'notes.txt',
+      id,
+    );
+  });
+
+  it.each([
+    null,
+    [],
+    {},
+    { output: '' },
+    { output: 42 },
+    { output: 'valid', sourceName: '' },
+    { output: 'valid', sourceName: 'x'.repeat(256) },
+    { output: 'valid', generationId: 'bad-id' },
+  ])('rejects invalid Ollama result requests', async (body) => {
+    expect(() => controller.saveOllamaResult(request, body)).toThrow();
+    expect(saveOllamaResult).not.toHaveBeenCalled();
+  });
+
   it.each(['typed text', 'TXT upload', 'DOCX upload'])(
     'accepts a 20,000-word transcript from %s even when over 20,000 characters',
     async (source) => {
       const text = `  ${Array.from({ length: 20_000 }, () => 'transcript').join('\n\t ')}  `;
-      const extraction = vi.spyOn(mammoth, 'extractRawText').mockResolvedValue({ value: text, messages: [] });
+      const extraction = vi
+        .spyOn(mammoth, 'extractRawText')
+        .mockResolvedValue({ value: text, messages: [] });
       try {
-        const filename = source === 'DOCX upload' ? 'meeting.docx' : 'meeting.txt';
+        const filename =
+          source === 'DOCX upload' ? 'meeting.docx' : 'meeting.txt';
         await controller.summarize(
           request,
           source === 'typed text' ? text : undefined,
-          source === 'typed text' ? undefined : { originalname: filename, buffer: Buffer.from(text) },
+          source === 'typed text'
+            ? undefined
+            : { originalname: filename, buffer: Buffer.from(text) },
         );
-        expect(summarize).toHaveBeenCalledWith(text.trim(), 'user-1', source === 'typed text' ? undefined : filename, undefined);
+        expect(summarize).toHaveBeenCalledWith(
+          text.trim(),
+          'user-1',
+          source === 'typed text' ? undefined : filename,
+          undefined,
+        );
       } finally {
         extraction.mockRestore();
       }
@@ -39,12 +92,18 @@ describe('SummaryController uploads', () => {
 
   it('reports the extracted DOCX word count when the limit is exceeded', async () => {
     const extraction = vi.spyOn(mammoth, 'extractRawText').mockResolvedValue({
-      value: 'word '.repeat(20_001), messages: [],
+      value: 'word '.repeat(20_001),
+      messages: [],
     });
     try {
-      await expect(controller.summarize(request, undefined, {
-        originalname: 'meeting.docx', buffer: Buffer.from('document'),
-      })).rejects.toThrow('The uploaded document contains 20,001 words. The limit is 20,000 words.');
+      await expect(
+        controller.summarize(request, undefined, {
+          originalname: 'meeting.docx',
+          buffer: Buffer.from('document'),
+        }),
+      ).rejects.toThrow(
+        'The uploaded document contains 20,001 words. The limit is 20,000 words.',
+      );
       expect(summarize).not.toHaveBeenCalled();
     } finally {
       extraction.mockRestore();
