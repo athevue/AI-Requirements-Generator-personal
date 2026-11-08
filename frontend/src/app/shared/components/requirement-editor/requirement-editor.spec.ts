@@ -388,6 +388,24 @@ describe('Reusable requirement editor modal', () => {
     expect(controller.selected()?.row.title).toBe('Keep this draft');
   });
 
+  it('marks the moved requirement at its destination', async () => {
+    const { fixture, page, controller } = await open();
+    const parentId = controller.items()[0].id;
+    controller.add();
+    controller.updateField('type', 'backlog item');
+    controller.updateField('title', 'Availability');
+    controller.updateField('description', 'Show availability');
+    const movedId = controller.selectedId();
+    await fixture.whenStable();
+    controller.moveTo(parentId);
+    await fixture.whenStable();
+    const moved = page.querySelector(`[data-item-id="${movedId}"]`)!;
+    expect(moved.classList.contains('requirement-moved')).toBe(true);
+    expect(moved.textContent).toContain('Moved');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('moved');
+    fixture.destroy();
+  });
+
   it('selects an invalid added item instead of sending an incomplete draft', async () => {
     const { fixture, page, controller } = await open();
     controller.add();
@@ -397,5 +415,25 @@ describe('Reusable requirement editor modal', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('Select a type');
     expect(save).not.toHaveBeenCalled();
     expect(controller.selected()?.isNew).toBe(true);
+    for (const label of ['Type', 'Title', 'Description']) {
+      const input = page.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.style.borderColor).toBe('rgb(220, 38, 38)');
+      expect(page.querySelector(`#${input.getAttribute('aria-describedby')}`)).not.toBeNull();
+    }
+    controller.updateField('type', 'task');
+    await fixture.whenStable();
+    const parent = page.querySelector<HTMLSelectElement>('[aria-label="Parent"]')!;
+    expect(parent.required).toBe(true);
+    expect(parent.getAttribute('aria-invalid')).toBe('true');
+    controller.updateField('type', 'feature');
+    controller.updateField('title', 'New feature');
+    controller.updateField('description', 'Complete description');
+    await fixture.whenStable();
+    expect(parent.required).toBe(false);
+    expect(parent.disabled).toBe(true);
+    expect(parent.textContent).toContain('No parent required');
+    expect(page.querySelector('[aria-invalid="true"]')).toBeNull();
+
   });
 });

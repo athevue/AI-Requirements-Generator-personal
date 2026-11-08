@@ -1,8 +1,14 @@
-import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { GenerationHistoryService } from '../../features/generation-history/generation-history.service.js';
 import {
   parseRequirementsDocument,
   PROVIDER_REQUIREMENTS_SCHEMA,
+  REQUIREMENTS_SCHEMA,
   type RequirementsDocument,
 } from './requirements-contract.js';
 import { SUMMARY_INSTRUCTIONS } from './summary.instructions.js';
@@ -66,6 +72,40 @@ export class SummaryService {
       generationId,
     );
   }
+
+  getOllamaConfig() {
+    return {
+      systemPrompt: SUMMARY_INSTRUCTIONS,
+      schema: REQUIREMENTS_SCHEMA,
+    };
+  }
+
+  async saveOllamaResult(
+    output: string,
+    userId: string,
+    sourceName = 'Text description',
+    generationId?: string,
+  ) {
+    if (generationId) await this.history.requireOwned(userId, generationId);
+
+    let summary;
+    try {
+      summary = parseRequirementsDocument(output);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      throw new BadRequestException(
+        `Ollama returned invalid requirements: ${error.message}`,
+      );
+    }
+
+    return this.checkAndSave(
+      userId,
+      { title: summary.title.trim(), summary },
+      sourceName,
+      generationId,
+    );
+  }
+
   private async generateAndSave(
     content: SummaryContent,
     userId: string,
@@ -74,6 +114,15 @@ export class SummaryService {
   ) {
     if (generationId) await this.history.requireOwned(userId, generationId);
     const generated = await this.generate(content);
+    return this.checkAndSave(userId, generated, sourceName, generationId);
+  }
+
+  private async checkAndSave(
+    userId: string,
+    generated: { title: string; summary: RequirementsDocument },
+    sourceName: string,
+    generationId?: string,
+  ) {
     const summary = JSON.stringify(generated.summary);
     // A new generation waits for the user's choice when it resembles a saved
     // one. Regenerating replaces the user's own draft, so it is not compared.
