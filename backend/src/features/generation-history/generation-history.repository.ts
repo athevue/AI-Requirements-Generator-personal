@@ -112,6 +112,26 @@ export class GenerationHistoryRepository {
     return entry;
   }
 
+  // The user's most recent saved requirements, for the similarity check
+  listForSimilarity(userId: string, limit: number) {
+    return this.db
+      .select({
+        id: generationHistory.id,
+        title: generationHistory.title,
+        updatedAt: generationHistory.updatedAt,
+        summary: generationHistory.summary,
+      })
+      .from(generationHistory)
+      .where(
+        and(
+          eq(generationHistory.userId, userId),
+          isNotNull(generationHistory.summary),
+        ),
+      )
+      .orderBy(desc(generationHistory.updatedAt))
+      .limit(limit);
+  }
+
   list(userId: string, page: number, pageSize: number) {
     return this.db
       .select({

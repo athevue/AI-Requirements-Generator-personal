@@ -185,3 +185,63 @@ describe('SummaryController uploads', () => {
     },
   );
 });
+
+describe('SummaryController Keep New Generation', () => {
+  const saveKept = vi.fn().mockResolvedValue({ saved: true });
+  const controller = new SummaryController({
+    saveKept,
+  } as unknown as SummaryService);
+  const document = {
+    schemaVersion: 1,
+    title: 'Room Booking',
+    description: 'Book rooms',
+    features: [
+      {
+        title: 'Booking',
+        description: 'Reserve rooms',
+        priority: 1,
+        effort: 5,
+        businessValue: 80,
+        timeCriticality: 60,
+        pbis: [
+          {
+            id: 'PBI-1',
+            title: 'Reserve',
+            description: 'Pick a room',
+            priority: 1,
+            effort: 3,
+            businessValue: 70,
+            timeCriticality: 50,
+            dependsOn: [],
+            tasks: [
+              {
+                title: 'Form',
+                description: 'Fields',
+                priority: 2,
+                remainingWork: 4,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  beforeEach(() => vi.clearAllMocks());
+
+  it('saves a valid generation with its source name', async () => {
+    await controller.save(request, {
+      summary: document,
+      sourceName: ' notes.txt ',
+    });
+    expect(saveKept).toHaveBeenCalledWith('user-1', document, 'notes.txt');
+  });
+  it('rejects content that is not a valid generation', () => {
+    expect(() => controller.save(request, { summary: { title: 'x' } })).toThrow(
+      'summary must be a valid generation',
+    );
+    expect(() =>
+      controller.save(request, { summary: document, sourceName: 5 }),
+    ).toThrow('sourceName must be text');
+    expect(saveKept).not.toHaveBeenCalled();
+  });
+});

@@ -3,6 +3,7 @@ import { GenerationHistoryService } from '../../features/generation-history/gene
 import {
   parseRequirementsDocument,
   PROVIDER_REQUIREMENTS_SCHEMA,
+  type RequirementsDocument,
 } from './requirements-contract.js';
 import { SUMMARY_INSTRUCTIONS } from './summary.instructions.js';
 
@@ -73,14 +74,39 @@ export class SummaryService {
   ) {
     if (generationId) await this.history.requireOwned(userId, generationId);
     const generated = await this.generate(content);
+    const summary = JSON.stringify(generated.summary);
+    // A new generation waits for the user's choice when it resembles a saved
+    // one. Regenerating replaces the user's own draft, so it is not compared.
+    const similarity = generationId
+      ? { checked: true, matches: [] }
+      : await this.history.checkSimilarity(userId, summary);
+    if (similarity.matches.length) {
+      return { ...generated, saved: false, matches: similarity.matches };
+    }
     const save = await this.history.record(
       userId,
       generated.title,
       sourceName,
-      JSON.stringify(generated.summary),
+      summary,
       generationId,
     );
-    return { ...generated, ...save };
+    return {
+      ...generated,
+      ...save,
+      matches: [],
+      similarityChecked: similarity.checked,
+    };
+  }
+
+  // Keep New Generation: save a generation the user chose to keep after a
+  // similarity warning
+  saveKept(userId: string, document: RequirementsDocument, sourceName: string) {
+    return this.history.record(
+      userId,
+      document.title.trim(),
+      sourceName,
+      JSON.stringify(document),
+    );
   }
   private async generate(content: SummaryContent) {
     try {

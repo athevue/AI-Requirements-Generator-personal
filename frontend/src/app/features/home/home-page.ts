@@ -1,4 +1,13 @@
-import { Component, computed, HostListener, inject, signal } from '@angular/core';
+import { DatePipe, PercentPipe } from '@angular/common';
+import {
+  Component,
+  computed,
+  type ElementRef,
+  HostListener,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { API_URL, AuthService } from '../../core/services/auth.service';
 import { RequirementEditor } from '../../shared/components/requirement-editor/requirement-editor';
@@ -12,9 +21,17 @@ import {
   parseRequirementRows,
 } from '../requirements-export/requirements-export';
 
+// A saved generation that may match a new one
+interface SimilarMatch {
+  id: string;
+  title: string;
+  updatedAt: string;
+  score: number;
+}
+
 @Component({
   host: { class: 'flex min-h-0 min-w-0 flex-1 flex-col' },
-  imports: [FileUpload, RequirementsContent, RequirementEditor],
+  imports: [FileUpload, RequirementsContent, RequirementEditor, DatePipe, PercentPipe],
   selector: 'app-home-page',
   templateUrl: './home-page.html',
 })
@@ -50,6 +67,19 @@ export class HomePage {
   protected readonly generationUpdatedAt = signal<string | null>(null);
   private generationSource?: string | File;
 
+  // Similarity warning: a new generation that resembles saved ones stays
+  // unsaved until the user keeps it
+  protected readonly similarMatches = signal<SimilarMatch[]>([]);
+  protected readonly similarityNotice = signal('');
+  protected readonly matchError = signal('');
+  protected readonly keepingNew = signal(false);
+  protected readonly viewedMatch = signal<HistoryDetail | null>(null);
+  protected readonly viewedMatchRows = computed(() =>
+    parseRequirementRows(this.viewedMatch()?.summary ?? ''),
+  );
+  private pendingDocument: unknown;
+  private readonly matchDialog = viewChild.required<ElementRef<HTMLDialogElement>>('matchDialog');
+
   private hasPageContent(): boolean {
     return Boolean(
       this.sourceText().trim() ||
@@ -84,6 +114,9 @@ export class HomePage {
     this.saveError.set('');
     this.generationError.set('');
     this.editStatus.set('Changes saved to Dashboard. CSV exports include your edits.');
+    // Saving from the editor keeps the new generation, so the warning is done
+    this.similarMatches.set([]);
+    this.pendingDocument = undefined;
     if (this.generationSource !== undefined) {
       this.savedDraft = { id: detail.id, source: this.generationSource };
     }
@@ -104,6 +137,10 @@ export class HomePage {
     if (this.isGenerating() || this.editing()) return;
 
     this.generationError.set('');
+    this.similarMatches.set([]);
+    this.similarityNotice.set('');
+    this.matchError.set('');
+    this.pendingDocument = undefined;
 
     const text = this.sourceText().trim();
     const files = this.selectedFiles();
@@ -169,6 +206,7 @@ export class HomePage {
       const result = await response.json();
 
       const summary = normalizeGeneratedSummary(result.summary);
+      const matches: SimilarMatch[] = Array.isArray(result.matches) ? result.matches : [];
 
       this.editorEntryId.set(
         result.saved === true && typeof result.entry?.id === 'string'
@@ -188,8 +226,16 @@ export class HomePage {
       if (result.saved === true && typeof result.entry?.id === 'string') {
         this.savedDraft = { id: result.entry.id, source };
       }
+      // Possible matches leave the generation unsaved until the user decides
+      this.pendingDocument = matches.length ? result.summary : undefined;
+      this.similarMatches.set(matches);
+      this.similarityNotice.set(
+        result.similarityChecked === false
+          ? 'Saved without checking for similar generations because the check is unavailable.'
+          : '',
+      );
       this.saveError.set(
-        result.saved === false
+        result.saved === false && !matches.length
           ? typeof result.saveError === 'string'
             ? result.saveError
             : 'The Dashboard entry could not be saved. Export your requirements before leaving.'
@@ -202,5 +248,72 @@ export class HomePage {
     } finally {
       this.isGenerating.set(false);
     }
+  }
+
+  // Keep New Generation (also Retry Save after a failed attempt)
+  protected async keepNewGeneration(): Promise<void> {
+    if (this.keepingNew() || this.pendingDocument === undefined) return;
+    this.keepingNew.set(true);
+    this.saveError.set('');
+    try {
+      const response = await fetch(`${API_URL}/summary/save`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          summary: this.pendingDocument,
+          sourceName: this.generationSourceName(),
+        }),
+      });
+      if (response.status === 401) {
+        await this.logout();
+        return;
+      }
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.saved !== true || typeof result.entry?.id !== 'string') {
+        throw new Error(
+          typeof result?.saveError === 'string'
+            ? result.saveError
+            : 'The generation could not be saved. Please try again.',
+        );
+      }
+      this.editorEntryId.set(result.entry.id);
+      this.generationUpdatedAt.set(
+        typeof result.entry.updatedAt === 'string' ? result.entry.updatedAt : null,
+      );
+      if (this.generationSource !== undefined) {
+        this.savedDraft = { id: result.entry.id, source: this.generationSource };
+      }
+      this.pendingDocument = undefined;
+      this.similarMatches.set([]);
+      this.editStatus.set('Saved to Dashboard as a new generation.');
+    } catch (error) {
+      this.saveError.set(
+        error instanceof Error ? error.message : 'Unable to connect to the backend.',
+      );
+    } finally {
+      this.keepingNew.set(false);
+    }
+  }
+
+  // View Existing Generation: opens a match over the page so the new one stays put
+  protected async viewMatch(id: string): Promise<void> {
+    this.matchError.set('');
+    try {
+      const response = await fetch(`${API_URL}/generation-history/${encodeURIComponent(id)}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Generation unavailable');
+      this.viewedMatch.set((await response.json()) as HistoryDetail);
+      this.matchDialog().nativeElement.showModal();
+    } catch {
+      this.matchError.set(
+        'That saved generation could not be opened. Your new generation is still here.',
+      );
+    }
+  }
+
+  protected closeMatch(): void {
+    this.matchDialog().nativeElement.close();
   }
 }

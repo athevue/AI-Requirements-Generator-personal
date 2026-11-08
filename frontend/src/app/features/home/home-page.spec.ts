@@ -274,4 +274,116 @@ describe('HomePage', () => {
       fetchMock.mockRestore();
     }
   });
+
+  describe('similarity warning', () => {
+    const match = { id: 'saved-1', title: 'Rooms', updatedAt: '2026-11-01T12:00:00Z', score: 0.8 };
+    const reply = (body: unknown, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+    async function generateWithMatch(page: HomePage) {
+      page['sourceText'].set('Build a booking app');
+      await page['generateRequirements']();
+    }
+
+    it('holds a similar generation unsaved and saves it when the user keeps it', async () => {
+      const page = TestBed.createComponent(HomePage).componentInstance;
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementationOnce(() =>
+          reply({ summary: 'Feature: Booking - Reserve rooms', saved: false, matches: [match] }),
+        )
+        .mockImplementationOnce(() =>
+          reply({ saved: true, entry: { id: 'kept-1', updatedAt: '2026-11-02T12:00:00Z' } }, 201),
+        );
+      try {
+        await generateWithMatch(page);
+        expect(page['similarMatches']()).toEqual([match]);
+        expect(page['saveError']()).toBe('');
+        expect(page['editorEntryId']()).toBeNull();
+        expect(page['generatedSummary']()).toContain('Booking');
+
+        await page['keepNewGeneration']();
+        const [url, init] = fetchMock.mock.calls[1];
+        expect(String(url)).toMatch(/\/summary\/save$/);
+        expect(JSON.parse(String(init?.body))).toEqual({
+          summary: 'Feature: Booking - Reserve rooms',
+          sourceName: 'Text description',
+        });
+        expect(page['similarMatches']()).toEqual([]);
+        expect(page['editorEntryId']()).toBe('kept-1');
+        expect(page['editStatus']()).toContain('new generation');
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+
+    it('offers Retry Save and keeps the warning when keeping fails', async () => {
+      const page = TestBed.createComponent(HomePage).componentInstance;
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementationOnce(() =>
+          reply({ summary: 'Feature: Booking - Reserve rooms', saved: false, matches: [match] }),
+        )
+        .mockImplementationOnce(() => reply({ saved: false, saveError: 'Could not save' }, 201));
+      try {
+        await generateWithMatch(page);
+        await page['keepNewGeneration']();
+        expect(page['saveError']()).toBe('Could not save');
+        expect(page['similarMatches']()).toEqual([match]);
+        expect(page['editorEntryId']()).toBeNull();
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+
+    it('opens a match without losing the new generation, and reports one that cannot open', async () => {
+      const page = TestBed.createComponent(HomePage).componentInstance;
+      const showModal = vi.fn();
+      const original = HTMLDialogElement.prototype.showModal;
+      HTMLDialogElement.prototype.showModal = showModal;
+      const detail = { ...match, sourceName: 'Text description', summary: 'Feature: Rooms - Book' };
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementationOnce(() =>
+          reply({ summary: 'Feature: Booking - Reserve rooms', saved: false, matches: [match] }),
+        )
+        .mockImplementationOnce(() => reply(detail))
+        .mockImplementationOnce(() => reply({ message: 'Not found' }, 404));
+      try {
+        await generateWithMatch(page);
+        await page['viewMatch']('saved-1');
+        expect(String(fetchMock.mock.calls[1][0])).toMatch(/\/generation-history\/saved-1$/);
+        expect(page['viewedMatch']()).toEqual(detail);
+        expect(showModal).toHaveBeenCalled();
+
+        await page['viewMatch']('missing');
+        expect(page['matchError']()).toContain('could not be opened');
+        expect(page['generatedSummary']()).toContain('Booking');
+        expect(page['similarMatches']()).toEqual([match]);
+      } finally {
+        HTMLDialogElement.prototype.showModal = original;
+        fetchMock.mockRestore();
+      }
+    });
+
+    it('says when the generation was saved without a similarity check', async () => {
+      const page = TestBed.createComponent(HomePage).componentInstance;
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(() =>
+        reply({
+          summary: 'Feature: Booking - Reserve rooms',
+          saved: true,
+          entry: { id: 'saved-2' },
+          matches: [],
+          similarityChecked: false,
+        }),
+      );
+      try {
+        await generateWithMatch(page);
+        expect(page['similarityNotice']()).toContain('check is unavailable');
+        expect(page['similarMatches']()).toEqual([]);
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+  });
 });
