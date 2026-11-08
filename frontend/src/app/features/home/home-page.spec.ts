@@ -9,18 +9,16 @@ describe('HomePage', () => {
 
   it('uses persisted edited rows for display/export and retains the generation ID for regeneration', async () => {
     const page = TestBed.createComponent(HomePage).componentInstance;
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(
-        async () =>
-          new Response(
-            JSON.stringify({
-              summary: 'Feature: Booking - Reserve rooms',
-              saved: true,
-              entry: { id: 'saved-generation' },
-            }),
-          ),
-      );
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            summary: 'Feature: Booking - Reserve rooms',
+            saved: true,
+            entry: { id: 'saved-generation' },
+          }),
+        ),
+    );
     try {
       page['sourceText'].set('Build a booking app');
       await page['generateRequirements']();
@@ -106,6 +104,258 @@ describe('HomePage', () => {
     expect(page.textContent).not.toContain('Export');
     expect(page.textContent).toContain('No requirements yet');
   });
+
+  it('lists local models and generates/saves typed text with the selected model', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === 'http://localhost:11434/api/tags') {
+        return new Response(JSON.stringify({ models: [{ name: 'llama3.2:latest' }] }));
+      }
+      if (url === 'http://localhost:3000/summary/ollama-config') {
+        return new Response(
+          JSON.stringify({ systemPrompt: 'shared instructions', schema: { type: 'object' } }),
+        );
+      }
+      if (url === 'http://localhost:11434/api/generate') {
+        return new Response(JSON.stringify({ response: '{"requirements":"generated"}' }));
+      }
+      if (url === 'http://localhost:3000/summary/ollama') {
+        expect(init?.credentials).toBe('include');
+        return new Response(
+          JSON.stringify({
+            title: 'Local requirements',
+            summary: 'Feature: Booking - Reserve rooms',
+            saved: true,
+            entry: { id: 'local-generation' },
+          }),
+        );
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    try {
+      const fixture = TestBed.createComponent(HomePage);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      const provider = page.querySelector<HTMLSelectElement>('#generation-provider')!;
+      provider.value = 'local';
+      provider.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(page.querySelector<HTMLInputElement>('#ollama-endpoint')?.value).toBe(
+        'http://localhost:11434',
+      );
+      expect(page.querySelector('#ollama-model')?.textContent).toContain('llama3.2:latest');
+      const input = page.querySelector<HTMLTextAreaElement>('#source-text')!;
+      input.value = 'Build a room booking app';
+      input.dispatchEvent(new Event('input'));
+      Array.from(page.querySelectorAll<HTMLButtonElement>('#source button'))
+        .find((button) => button.textContent?.includes('Generate requirements'))!
+        .click();
+      await fixture.whenStable();
+
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+        'http://localhost:11434/api/tags',
+        'http://localhost:3000/summary/ollama-config',
+        'http://localhost:11434/api/generate',
+        'http://localhost:3000/summary/ollama',
+      ]);
+      expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({
+        model: 'llama3.2:latest',
+        prompt: 'Build a room booking app',
+        system: 'shared instructions',
+        format: { type: 'object' },
+        stream: false,
+      });
+      expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toMatchObject({
+        output: '{"requirements":"generated"}',
+        sourceName: 'Text description',
+      });
+      expect(page.querySelector('#results')?.textContent).toContain('Feature: Booking');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('rescans and generates from a user-configured endpoint', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === 'http://localhost:11434/api/tags') {
+        return new Response(JSON.stringify({ models: [] }));
+      }
+      if (url === 'https://models.example.test/api/tags') {
+        return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:7b' }] }));
+      }
+      if (url === 'http://localhost:3000/summary/ollama-config') {
+        return new Response(
+          JSON.stringify({ systemPrompt: 'shared instructions', schema: { type: 'object' } }),
+        );
+      }
+      if (url === 'https://models.example.test/api/generate') {
+        return new Response(JSON.stringify({ response: '{"requirements":"generated"}' }));
+      }
+      if (url === 'http://localhost:3000/summary/ollama') {
+        return new Response(JSON.stringify({ summary: 'Feature: Booking - Reserve rooms' }));
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    try {
+      const fixture = TestBed.createComponent(HomePage);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      const provider = page.querySelector<HTMLSelectElement>('#generation-provider')!;
+      provider.value = 'local';
+      provider.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      const endpoint = page.querySelector<HTMLInputElement>('#ollama-endpoint')!;
+      endpoint.value = 'https://models.example.test/';
+      endpoint.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      expect(page.querySelector('#ollama-model')?.textContent).toContain('qwen2.5:7b');
+
+      page.querySelector<HTMLTextAreaElement>('#source-text')!.value = 'Build a booking app';
+      page.querySelector<HTMLTextAreaElement>('#source-text')!.dispatchEvent(new Event('input'));
+      Array.from(page.querySelectorAll<HTMLButtonElement>('#source button'))
+        .find((button) => button.textContent?.includes('Generate requirements'))!
+        .click();
+      await fixture.whenStable();
+
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
+        'https://models.example.test/api/tags',
+      );
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
+        'https://models.example.test/api/generate',
+      );
+      expect(
+        JSON.parse(
+          String(
+            fetchMock.mock.calls.find(
+              ([url]) => String(url) === 'https://models.example.test/api/generate',
+            )?.[1]?.body,
+          ),
+        ).model,
+      ).toBe('qwen2.5:7b');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('ignores older scan responses and blocks generation while scanning a new endpoint', async () => {
+    let resolveFirst!: (response: Response) => void;
+    let resolveSecond!: (response: Response) => void;
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (resolveFirst = resolve)))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (resolveSecond = resolve)));
+    try {
+      const page = TestBed.createComponent(HomePage).componentInstance;
+      page['provider'].set('local');
+      page['sourceText'].set('Build a booking app');
+      const firstScan = page['refreshOllamaModels']();
+      const input = document.createElement('input');
+      input.value = 'http://localhost:12345';
+      input.addEventListener('input', (event) => page['onOllamaEndpointInput'](event));
+      input.dispatchEvent(new Event('input'));
+      const secondScan = page['refreshOllamaModels']();
+      await page['generateRequirements']();
+      expect(page['generationError']()).toContain('Wait for the endpoint scan');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      resolveSecond(new Response(JSON.stringify({ models: [{ name: 'new-model' }] })));
+      await secondScan;
+      resolveFirst(new Response(JSON.stringify({ models: [{ name: 'old-model' }] })));
+      await firstScan;
+      expect(page['ollamaModels']()).toEqual(['new-model']);
+      expect(page['selectedOllamaModel']()).toBe('new-model');
+      expect(page['loadingOllamaModels']()).toBe(false);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it.each(['', 'not a URL', 'ftp://localhost', 'http://user:password@localhost'])(
+    'rejects an invalid local endpoint without making a request: %s',
+    async (endpoint) => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch');
+      try {
+        const page = TestBed.createComponent(HomePage).componentInstance;
+        page['ollamaEndpoint'].set(endpoint);
+        await page['refreshOllamaModels']();
+        expect(page['ollamaModelError']()).toMatch(/URL/);
+        expect(page['ollamaModels']()).toEqual([]);
+        expect(page['loadingOllamaModels']()).toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+      } finally {
+        fetchMock.mockRestore();
+      }
+    },
+  );
+
+  it.each([
+    [{ wrong: [] }, 'invalid model list'],
+    [{ models: [] }, 'No local models found'],
+    [{ models: [{ name: 42 }] }, 'invalid model list'],
+  ])('reports unusable model lists explicitly', async (body, message) => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(body)));
+    try {
+      const page = TestBed.createComponent(HomePage).componentInstance;
+      await page['refreshOllamaModels']();
+      expect(page['ollamaModelError']()).toContain(message);
+      expect(page['selectedOllamaModel']()).toBe('');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it.each(['txt', 'pdf', 'docx'])(
+    'extracts %s through the backend before calling the local model',
+    async (extension) => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url === 'http://localhost:3000/summary/extract') {
+          return new Response(JSON.stringify({ text: 'Extracted project description' }));
+        }
+        if (url === 'http://localhost:3000/summary/ollama-config') {
+          return new Response(
+            JSON.stringify({ systemPrompt: 'shared instructions', schema: { type: 'object' } }),
+          );
+        }
+        if (url === 'http://localhost:11434/api/generate') {
+          return new Response(JSON.stringify({ response: '{"requirements":"generated"}' }));
+        }
+        if (url === 'http://localhost:3000/summary/ollama') {
+          return new Response(
+            JSON.stringify({
+              summary: 'Feature: Booking - Reserve rooms',
+              saved: true,
+              entry: { id: 'pdf-generation' },
+            }),
+          );
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      });
+      try {
+        const page = TestBed.createComponent(HomePage).componentInstance;
+        page['provider'].set('local');
+        page['selectedOllamaModel'].set('llama3.2:latest');
+        const file = new File(['Document bytes'], `requirements.${extension}`);
+        page['onFilesChanged']([file]);
+        await page['generateRequirements']();
+        expect((fetchMock.mock.calls[0][1]?.body as FormData).get('file')).toBe(file);
+        expect(fetchMock.mock.calls[0][1]?.credentials).toBe('include');
+        expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body)).prompt).toBe(
+          'Extracted project description',
+        );
+        expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body)).sourceName).toBe(
+          `requirements.${extension}`,
+        );
+      } finally {
+        fetchMock.mockRestore();
+      }
+    },
+  );
 
   it('formats generated requirements and removes the empty state', async () => {
     const summary = [

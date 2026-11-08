@@ -12,6 +12,18 @@ import {
   parseRequirementRows,
 } from '../requirements-export/requirements-export';
 
+interface GenerationResponse {
+  summary: unknown;
+  title?: unknown;
+  saved?: unknown;
+  entry?: { id?: unknown; updatedAt?: unknown };
+  saveError?: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 @Component({
   host: { class: 'flex min-h-0 min-w-0 flex-1 flex-col' },
   imports: [FileUpload, RequirementsContent, RequirementEditor],
@@ -27,18 +39,130 @@ export class HomePage {
     await this.router.navigateByUrl('/login');
   }
 
+  protected onOllamaModelChanged(event: Event): void {
+    const model = (event.target as HTMLSelectElement).value;
+    if (this.ollamaModels().includes(model)) this.selectedOllamaModel.set(model);
+  }
+
   private savedDraft?: { id: string; source: string | File };
 
   protected readonly selectedFiles = signal<File[]>([]);
 
+  private ollamaScanRequest = 0;
+
   protected onFilesChanged(files: File[]): void {
     this.selectedFiles.set(files);
+  }
+
+  protected onProviderChanged(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value !== 'openrouter' && value !== 'local') return;
+    this.provider.set(value);
+    this.generationError.set('');
+    if (value === 'local') {
+      void this.refreshOllamaModels();
+    }
+  }
+
+  protected onOllamaEndpointChanged(event: Event): void {
+    this.onOllamaEndpointInput(event);
+    void this.refreshOllamaModels();
+  }
+
+  protected onOllamaEndpointInput(event: Event): void {
+    this.ollamaEndpoint.set((event.target as HTMLInputElement).value);
+    ++this.ollamaScanRequest;
+    this.loadingOllamaModels.set(false);
+    this.ollamaModels.set([]);
+    this.selectedOllamaModel.set('');
+    this.ollamaModelError.set('');
+    this.generationError.set('');
+  }
+
+  protected async refreshOllamaModels(): Promise<void> {
+    const requestId = ++this.ollamaScanRequest;
+    this.loadingOllamaModels.set(true);
+    this.ollamaModelError.set('');
+    try {
+      const endpoint = this.getOllamaEndpoint();
+      const response = await fetch(`${endpoint}/api/tags`, {
+        signal: AbortSignal.timeout(10_000),
+        credentials: 'omit',
+      });
+      if (!response.ok) {
+        throw new Error(
+          `Could not list local models from ${endpoint} (HTTP ${response.status}). Check that the service is running.`,
+        );
+      }
+
+      const data: unknown = await response.json();
+      if (
+        !isRecord(data) ||
+        !Array.isArray(data['models']) ||
+        !data['models'].every(
+          (model) => isRecord(model) && typeof model['name'] === 'string' && model['name'].trim(),
+        )
+      ) {
+        throw new Error('The endpoint returned an invalid model list. Use an Ollama API endpoint.');
+      }
+      const models = data['models'].map((model: { name: string }) => model.name.trim());
+      if (requestId !== this.ollamaScanRequest) return;
+      this.ollamaModels.set([...new Set(models)]);
+      if (!this.ollamaModels().includes(this.selectedOllamaModel())) {
+        this.selectedOllamaModel.set(this.ollamaModels()[0] ?? '');
+      }
+      if (this.ollamaModels().length === 0) {
+        this.ollamaModelError.set(
+          'No local models found at this endpoint. Install a model there, then refresh.',
+        );
+      }
+    } catch (error) {
+      if (requestId !== this.ollamaScanRequest) return;
+      this.ollamaModels.set([]);
+      this.selectedOllamaModel.set('');
+      this.ollamaModelError.set(
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'Scanning the endpoint timed out. Check the address and try Refresh.'
+          : error instanceof TypeError
+            ? 'Could not connect to the local model endpoint. Ensure it is running and allows this site in its CORS settings.'
+            : error instanceof Error
+              ? error.message
+              : 'Could not scan this local model endpoint.',
+      );
+    } finally {
+      if (requestId === this.ollamaScanRequest) this.loadingOllamaModels.set(false);
+    }
+  }
+
+  private getOllamaEndpoint(): string {
+    let endpoint: URL;
+    try {
+      endpoint = new URL(this.ollamaEndpoint().trim());
+    } catch {
+      throw new Error('Enter a valid local model endpoint URL, such as http://localhost:11434.');
+    }
+    if (
+      !['http:', 'https:'].includes(endpoint.protocol) ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    ) {
+      throw new Error('Endpoint must be an HTTP(S) URL without credentials or query parameters.');
+    }
+    return `${endpoint.origin}${endpoint.pathname.replace(/\/+$/, '')}`;
   }
 
   // Signals for generating requirements
   protected readonly sourceText = signal('');
   protected readonly sourceWordCount = computed(() => this.sourceText().match(/\S+/g)?.length ?? 0);
   protected readonly isGenerating = signal(false);
+  protected readonly provider = signal<'openrouter' | 'local'>('openrouter');
+  protected readonly ollamaEndpoint = signal('http://localhost:11434');
+  protected readonly ollamaModels = signal<string[]>([]);
+  protected readonly selectedOllamaModel = signal('');
+  protected readonly loadingOllamaModels = signal(false);
+  protected readonly ollamaModelError = signal('');
   protected readonly generatedSummary = signal('');
   protected readonly saveError = signal('');
   protected readonly generationError = signal('');
@@ -129,44 +253,152 @@ export class HomePage {
       return;
     }
 
+    if (
+      this.provider() === 'local' &&
+      (this.loadingOllamaModels() || !this.selectedOllamaModel())
+    ) {
+      this.generationError.set('Wait for the endpoint scan and select an installed local model.');
+      return;
+    }
     const source = files[0] ?? text;
     // A changed source or a fresh page starts a new draft.
     if (this.savedDraft?.source !== source) this.savedDraft = undefined;
-    const body = new FormData();
-    if (this.savedDraft) body.append('generationId', this.savedDraft.id);
-
-    if (files.length === 1) {
-      body.append('file', files[0]);
-    } else {
-      body.append('text', text);
-    }
-
     this.isGenerating.set(true);
 
-    // POSTing a request to the backend via summary endpoint
     try {
-      const response = await fetch(`${API_URL}/summary`, {
-        method: 'POST',
-        body,
-        credentials: 'include', // sends the session cookie
-      });
+      let result: GenerationResponse;
+      if (this.provider() === 'local') {
+        const endpoint = this.getOllamaEndpoint();
+        let sourceContent = text;
+        if (files.length === 1) {
+          const body = new FormData();
+          body.append('file', files[0]);
+          const extractionResponse = await fetch(`${API_URL}/summary/extract`, {
+            method: 'POST',
+            body,
+            credentials: 'include',
+          });
+          if (extractionResponse.status === 401) {
+            await this.logout();
+            return;
+          }
+          if (!extractionResponse.ok) {
+            throw new Error(
+              await this.responseError(extractionResponse, 'Unable to extract document text.'),
+            );
+          }
+          const extracted: unknown = await extractionResponse.json();
+          if (!isRecord(extracted) || typeof extracted['text'] !== 'string') {
+            throw new Error('The backend returned invalid document text.');
+          }
+          sourceContent = extracted['text'];
+        }
+        if (!sourceContent.trim()) {
+          throw new Error('The source contains no readable text.');
+        }
+        const wordCount = sourceContent.match(/\S+/g)?.length ?? 0;
+        if (wordCount > 20_000) {
+          throw new Error(
+            `Your description contains ${wordCount.toLocaleString('en-US')} words. The limit is 20,000 words.`,
+          );
+        }
 
-      // The session expired, so log in again
-      if (response.status === 401) {
-        await this.logout();
-        return;
+        const configResponse = await fetch(`${API_URL}/summary/ollama-config`, {
+          credentials: 'include',
+        });
+        if (configResponse.status === 401) {
+          await this.logout();
+          return;
+        }
+        if (!configResponse.ok) {
+          throw new Error(
+            await this.responseError(configResponse, 'Unable to load Ollama configuration.'),
+          );
+        }
+        const config: unknown = await configResponse.json();
+        if (
+          !isRecord(config) ||
+          typeof config['systemPrompt'] !== 'string' ||
+          typeof config['schema'] !== 'object' ||
+          config['schema'] === null
+        ) {
+          throw new Error('The backend returned an invalid Ollama configuration.');
+        }
+
+        const ollamaResponse = await fetch(`${endpoint}/api/generate`, {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: this.selectedOllamaModel(),
+            prompt: sourceContent,
+            system: config['systemPrompt'],
+            format: config['schema'],
+            stream: false,
+          }),
+        });
+        if (!ollamaResponse.ok) {
+          throw new Error(
+            await this.responseError(
+              ollamaResponse,
+              `Ollama generation failed (HTTP ${ollamaResponse.status}).`,
+            ),
+          );
+        }
+        const ollamaResult: unknown = await ollamaResponse.json();
+        if (
+          !isRecord(ollamaResult) ||
+          typeof ollamaResult['response'] !== 'string' ||
+          !ollamaResult['response'].trim()
+        ) {
+          throw new Error('Ollama returned no requirements. Try another local model.');
+        }
+
+        const saveResponse = await fetch(`${API_URL}/summary/ollama`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            output: ollamaResult['response'],
+            sourceName: files[0]?.name ?? 'Text description',
+            ...(this.savedDraft ? { generationId: this.savedDraft.id } : {}),
+          }),
+          credentials: 'include',
+        });
+        if (saveResponse.status === 401) {
+          await this.logout();
+          return;
+        }
+        if (!saveResponse.ok) {
+          throw new Error(
+            await this.responseError(
+              saveResponse,
+              'Unable to validate or save Ollama requirements.',
+            ),
+          );
+        }
+        result = (await saveResponse.json()) as GenerationResponse;
+      } else {
+        const body = new FormData();
+        if (this.savedDraft) body.append('generationId', this.savedDraft.id);
+        if (files.length === 1) body.append('file', files[0]);
+        else body.append('text', text);
+
+        const response = await fetch(`${API_URL}/summary`, {
+          method: 'POST',
+          body,
+          credentials: 'include',
+        });
+        if (response.status === 401) {
+          await this.logout();
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(
+            await this.responseError(response, 'Generation failed. Please try again.'),
+          );
+        }
+        result = (await response.json()) as GenerationResponse;
       }
-
-      if (!response.ok) {
-        const errorBody = await response.json().catch(() => null);
-        const message = errorBody?.message;
-
-        throw new Error(
-          typeof message === 'string' ? message : 'Generation failed. Please try again.',
-        );
-      }
-
-      const result = await response.json();
 
       const summary = normalizeGeneratedSummary(result.summary);
 
@@ -202,5 +434,26 @@ export class HomePage {
     } finally {
       this.isGenerating.set(false);
     }
+  }
+
+  private async responseError(response: Response, fallback: string): Promise<string> {
+    const body: unknown = await response.json().catch(() => null);
+    if (
+      typeof body === 'object' &&
+      body !== null &&
+      'message' in body &&
+      typeof body.message === 'string'
+    ) {
+      return body.message;
+    }
+    if (
+      typeof body === 'object' &&
+      body !== null &&
+      'error' in body &&
+      typeof body.error === 'string'
+    ) {
+      return body.error;
+    }
+    return fallback;
   }
 }

@@ -25,6 +25,46 @@ describe('SummaryController uploads', () => {
   // Clear previous calls so each test runs independently
   beforeEach(() => vi.clearAllMocks());
 
+  it.each(['txt', 'pdf', 'docx'])(
+    'extracts %s with existing tooling without calling the model',
+    async (extension) => {
+      const buffer =
+        extension === 'pdf'
+          ? readFileSync(
+              new URL(
+                '../../../../docs/test-documents-for-importing/StudyRoomExample.pdf',
+                import.meta.url,
+              ),
+            )
+          : extension === 'docx'
+            ? readFileSync(
+                new URL('./fixtures/requirements.docx', import.meta.url),
+              )
+            : Buffer.from(' TXT source ');
+      const result = await controller.extract(undefined, {
+        originalname: `source.${extension}`,
+        buffer,
+      });
+      expect(result.text.trim().length).toBeGreaterThan(0);
+      expect(result.text).toBe(result.text.trim());
+      expect(summarize).not.toHaveBeenCalled();
+    },
+  );
+
+  it('applies source validation to extraction without generation', async () => {
+    await expect(controller.extract('word '.repeat(20_001))).rejects.toThrow(
+      '20,000 words',
+    );
+    await expect(controller.extract('')).rejects.toThrow('non-empty string');
+    await expect(
+      controller.extract('text', {
+        originalname: 'source.txt',
+        buffer: Buffer.from('file'),
+      }),
+    ).rejects.toThrow('either text or a file');
+    expect(summarize).not.toHaveBeenCalled();
+  });
+
   it('returns shared Ollama generation instructions and schema', () => {
     expect(controller.getOllamaConfig()).toEqual({
       systemPrompt: 'instructions',
