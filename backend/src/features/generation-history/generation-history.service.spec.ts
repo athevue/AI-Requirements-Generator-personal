@@ -12,6 +12,7 @@ describe('Generation history boundaries', () => {
     detail: vi.fn(),
     createEdited: vi.fn(),
     updateEdited: vi.fn(),
+    listForSimilarity: vi.fn(),
   };
   const service = new GenerationHistoryService(
     repository as unknown as GenerationHistoryRepository,
@@ -36,6 +37,25 @@ describe('Generation history boundaries', () => {
       expect(repository.list).not.toHaveBeenCalled();
     },
   );
+  it('checks similarity against only the signed-in user generations', async () => {
+    const summary = 'Reserve meeting rooms online by floor';
+    repository.listForSimilarity.mockResolvedValue([
+      { id: 'rooms', title: 'Rooms', updatedAt: new Date(), summary },
+    ]);
+    const result = await service.checkSimilarity('user-1', summary);
+    expect(repository.listForSimilarity).toHaveBeenCalledWith('user-1', 500);
+    expect(result).toMatchObject({
+      checked: true,
+      matches: [{ id: 'rooms', score: 1 }],
+    });
+  });
+  it('reports an unavailable similarity check instead of failing', async () => {
+    repository.listForSimilarity.mockRejectedValue(new Error('Database down'));
+    await expect(service.checkSimilarity('user-1', 'text')).resolves.toEqual({
+      checked: false,
+      matches: [],
+    });
+  });
   it('reports save failures without claiming a Dashboard entry exists', async () => {
     repository.create.mockRejectedValue(new Error('Database down'));
     expect(

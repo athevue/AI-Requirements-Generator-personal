@@ -5,6 +5,7 @@ describe('SummaryService OpenRouter', () => {
   const fetchMock = vi.fn();
   const record = vi.fn();
   const requireOwned = vi.fn();
+  const checkSimilarity = vi.fn();
   const ollamaDocument = {
     schemaVersion: 1,
     title: 'Room Booking',
@@ -44,6 +45,7 @@ describe('SummaryService OpenRouter', () => {
     return new SummaryService({
       record,
       requireOwned,
+      checkSimilarity,
     } as unknown as GenerationHistoryService);
   }
   beforeEach(() => {
@@ -53,6 +55,9 @@ describe('SummaryService OpenRouter', () => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
     requireOwned.mockReset().mockResolvedValue(undefined);
+    checkSimilarity
+      .mockReset()
+      .mockResolvedValue({ checked: true, matches: [] });
     record
       .mockReset()
       .mockResolvedValue({ saved: true, entry: { id: 'generation-1' } });
@@ -61,20 +66,48 @@ describe('SummaryService OpenRouter', () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
+  // A minimal response that passes the requirements schema
+  const document = {
+    schemaVersion: 1,
+    title: ' Room Booking ',
+    description: 'Book meeting rooms',
+    features: [
+      {
+        title: 'Room booking',
+        description: 'Reserve rooms online',
+        priority: 1,
+        effort: 5,
+        businessValue: 80,
+        timeCriticality: 60,
+        pbis: [
+          {
+            id: 'PBI-1',
+            title: 'Reserve a room',
+            description: 'Pick a room and time',
+            priority: 1,
+            effort: 3,
+            businessValue: 70,
+            timeCriticality: 50,
+            dependsOn: [],
+            tasks: [
+              {
+                title: 'Build the booking form',
+                description: 'Room and time fields',
+                priority: 2,
+                remainingWork: 6,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const stored = JSON.stringify(document);
   function succeed() {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  title: ' Room Booking ',
-                  summary: ' Summary ',
-                }),
-              },
-            },
-          ],
+          choices: [{ message: { content: JSON.stringify(document) } }],
         }),
       ),
     );
@@ -88,7 +121,7 @@ describe('SummaryService OpenRouter', () => {
       service().summarize('Build an app', 'user-1'),
     ).resolves.toMatchObject({
       title: 'Room Booking',
-      summary: 'Summary',
+      summary: document,
       saved: true,
     });
     expect(fetchMock.mock.calls[0][0]).toBe(
@@ -101,14 +134,16 @@ describe('SummaryService OpenRouter', () => {
       'user-1',
       'Room Booking',
       'Text description',
-      'Summary',
+      stored,
       undefined,
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(body()).toMatchObject({
       response_format: {
         type: 'json_schema',
-        json_schema: { schema: { required: ['title', 'summary'] } },
+        json_schema: {
+          schema: { required: expect.arrayContaining(['title', 'features']) },
+        },
       },
       provider: { require_parameters: true },
       models: ['google/gemini-3.8-flash', 'openai/gpt-4o-mini'],
@@ -134,7 +169,7 @@ describe('SummaryService OpenRouter', () => {
       'user-1',
       'Room Booking',
       'Text description',
-      'Summary',
+      stored,
       'existing-id',
     );
     requireOwned.mockRejectedValueOnce(new Error('Generation not found'));
@@ -236,12 +271,12 @@ describe('SummaryService OpenRouter', () => {
     const pdf = Buffer.from('%PDF-1.7 test');
     await expect(
       service().summarizePdf(pdf, 'user-1', 'source.pdf'),
-    ).resolves.toMatchObject({ title: 'Room Booking', summary: 'Summary' });
+    ).resolves.toMatchObject({ title: 'Room Booking', summary: document });
     expect(record).toHaveBeenCalledWith(
       'user-1',
       'Room Booking',
       'source.pdf',
-      'Summary',
+      stored,
       undefined,
     );
     expect(body().messages[1].content[1]).toEqual({
@@ -296,7 +331,7 @@ describe('SummaryService OpenRouter', () => {
     record.mockResolvedValue({ saved: false, saveError: 'Unable to save' });
     await expect(service().summarize('text', 'user-1')).resolves.toMatchObject({
       title: 'Room Booking',
-      summary: 'Summary',
+      summary: document,
       saved: false,
     });
   });
@@ -309,6 +344,68 @@ describe('SummaryService OpenRouter', () => {
     } finally {
       timeout.mockRestore();
     }
+  });
+  it('returns possible matches without saving a new generation', async () => {
+    succeed();
+    const matches = [
+      { id: 'saved-1', title: 'Rooms', updatedAt: new Date(), score: 0.8 },
+    ];
+    checkSimilarity.mockResolvedValue({ checked: true, matches });
+    await expect(service().summarize('text', 'user-1')).resolves.toMatchObject({
+      title: 'Room Booking',
+      saved: false,
+      matches,
+    });
+    expect(checkSimilarity).toHaveBeenCalledWith('user-1', stored);
+    expect(record).not.toHaveBeenCalled();
+  });
+  it('saves when no match is found and when the check is unavailable', async () => {
+    succeed();
+    await expect(service().summarize('text', 'user-1')).resolves.toMatchObject({
+      saved: true,
+      matches: [],
+      similarityChecked: true,
+    });
+    checkSimilarity.mockResolvedValue({ checked: false, matches: [] });
+    succeed();
+    await expect(service().summarize('text', 'user-1')).resolves.toMatchObject({
+      saved: true,
+      similarityChecked: false,
+    });
+    expect(record).toHaveBeenCalledTimes(2);
+  });
+  it('does not compare a regenerated draft with saved generations', async () => {
+    succeed();
+    await service().summarize('text', 'user-1', 'Text description', 'draft-1');
+    expect(checkSimilarity).not.toHaveBeenCalled();
+    expect(record).toHaveBeenCalledWith(
+      'user-1',
+      'Room Booking',
+      'Text description',
+      stored,
+      'draft-1',
+    );
+  });
+  it('holds a similar Ollama result unsaved like an OpenRouter one', async () => {
+    const matches = [
+      { id: 'saved-1', title: 'Rooms', updatedAt: new Date(), score: 0.9 },
+    ];
+    checkSimilarity.mockResolvedValue({ checked: true, matches });
+    const output = JSON.stringify(ollamaDocument);
+    await expect(
+      service().saveOllamaResult(output, 'user-1', 'notes.txt'),
+    ).resolves.toMatchObject({ title: 'Room Booking', saved: false, matches });
+    expect(checkSimilarity).toHaveBeenCalledWith('user-1', output);
+    expect(record).not.toHaveBeenCalled();
+  });
+  it('saves a kept generation separately', async () => {
+    await service().saveKept('user-1', document as never, 'notes.txt');
+    expect(record).toHaveBeenCalledWith(
+      'user-1',
+      'Room Booking',
+      'notes.txt',
+      stored,
+    );
   });
   it('requires a key at startup', () => {
     vi.stubEnv('OPENROUTER_API_KEY', '');

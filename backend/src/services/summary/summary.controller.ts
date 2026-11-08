@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { SummaryService } from './summary.service.js';
+import { parseRequirementsDocument } from './requirements-contract.js';
 import type { AuthedRequest } from '../auth/auth.guard.js';
 
 const UUID_PATTERN =
@@ -41,6 +42,26 @@ function validateGenerationId(value: unknown): string | undefined {
 @Controller('summary') // Creating summary endpoint URL path
 export class SummaryController {
   constructor(private readonly summaryService: SummaryService) {}
+
+  // Saves a generation the user kept after a similarity warning
+  @Post('save')
+  save(@Req() request: AuthedRequest, @Body() body: unknown) {
+    const { summary, sourceName } = (body ?? {}) as Record<string, unknown>;
+    if (sourceName !== undefined && typeof sourceName !== 'string') {
+      throw new BadRequestException('sourceName must be text');
+    }
+    let document;
+    try {
+      document = parseRequirementsDocument(JSON.stringify(summary));
+    } catch {
+      throw new BadRequestException('summary must be a valid generation');
+    }
+    return this.summaryService.saveKept(
+      request.userId,
+      document,
+      sourceName?.trim().slice(0, 255) || 'Text description',
+    );
+  }
 
   @Get('ollama-config')
   getOllamaConfig() {

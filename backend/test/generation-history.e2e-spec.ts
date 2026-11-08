@@ -15,6 +15,59 @@ import { GenerationHistoryRepository } from '../src/features/generation-history/
 
 const fetchMock = vi.fn();
 
+// A minimal generation that passes the requirements schema
+function requirements(title: string, feature: string, detail: string) {
+  return {
+    schemaVersion: 1,
+    title,
+    description: detail,
+    features: [
+      {
+        title: feature,
+        description: detail,
+        priority: 1,
+        effort: 5,
+        businessValue: 80,
+        timeCriticality: 60,
+        pbis: [
+          {
+            id: 'PBI-1',
+            title: feature,
+            description: detail,
+            priority: 2,
+            effort: 3,
+            businessValue: 60,
+            timeCriticality: 40,
+            dependsOn: [],
+            tasks: [
+              {
+                title: `Build ${feature}`,
+                description: detail,
+                priority: 2,
+                remainingWork: 6,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function aiReply(title: string, feature: string, detail: string) {
+  return new Response(
+    JSON.stringify({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify(requirements(title, feature, detail)),
+          },
+        },
+      ],
+    }),
+  );
+}
+
 describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () => {
   let app: INestApplication | undefined;
   let client: Client;
@@ -81,20 +134,7 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
 
   it('saves generated metadata, reloads it, and isolates user history', async () => {
     fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  title: 'Room Booking',
-                  summary: '- Feature: Search - Find rooms',
-                }),
-              },
-            },
-          ],
-        }),
-      ),
+      aiReply('Room Booking', 'Search', 'Find rooms'),
     );
     const result = await request(app!.getHttpServer())
       .post('/summary')
@@ -109,7 +149,9 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
       .expect(200);
     expect(detail.body).toEqual({
       ...result.body.entry,
-      summary: '- Feature: Search - Find rooms',
+      summary: JSON.stringify(
+        requirements('Room Booking', 'Search', 'Find rooms'),
+      ),
     });
     expect(detail.body).not.toHaveProperty('userId');
     await request(app!.getHttpServer())
@@ -161,20 +203,7 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
         .expect(200)
     ).body.items[0];
     const reply = (title: string) =>
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  title,
-                  summary: '- Feature: Updated - New requirements',
-                }),
-              },
-            },
-          ],
-        }),
-      );
+      aiReply(title, 'Updated', 'New requirements');
     fetchMock.mockResolvedValue(reply('Updated booking'));
     const updated = await request(app!.getHttpServer())
       .post('/summary')
@@ -234,7 +263,11 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
       .get(`/generation-history/${original.id}`)
       .set('Cookie', cookie)
       .expect(200);
-    expect(saved.body.summary).toBe('- Feature: Updated - New requirements');
+    expect(saved.body.summary).toBe(
+      JSON.stringify(
+        requirements('Updated booking', 'Updated', 'New requirements'),
+      ),
+    );
 
     fetchMock.mockResolvedValue(reply('PDF booking'));
     const pdf = await request(app!.getHttpServer())
@@ -538,5 +571,75 @@ describe('Dashboard persistence (isolated PostgreSQL schema, rolled back)', () =
       .set('Cookie', cookie)
       .expect(200);
     expect(unchanged.body).toEqual(created.body);
+  });
+
+  it('holds a new generation that matches a saved one until the user keeps it', async () => {
+    const count = async () =>
+      (
+        await client.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM generation_history WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0].n;
+    const booking = () =>
+      aiReply(
+        'Study Room Booking',
+        'Study room reservations',
+        'Students reserve library study rooms by floor and check room availability on a calendar',
+      );
+    const generate = (sessionCookie: string) =>
+      request(app!.getHttpServer())
+        .post('/summary')
+        .set('Cookie', sessionCookie)
+        .field('text', 'Study room booking notes')
+        .expect(201);
+    const before = await count();
+
+    fetchMock.mockResolvedValueOnce(booking());
+    const first = await generate(cookie);
+    expect(first.body).toMatchObject({
+      saved: true,
+      matches: [],
+      similarityChecked: true,
+    });
+
+    fetchMock.mockResolvedValueOnce(booking());
+    const repeat = await generate(cookie);
+    expect(repeat.body).toMatchObject({
+      saved: false,
+      matches: [
+        { id: first.body.entry.id, title: 'Study Room Booking', score: 1 },
+      ],
+    });
+    expect(repeat.body).not.toHaveProperty('entry');
+    expect(await count()).toBe(before + 1);
+
+    const kept = await request(app!.getHttpServer())
+      .post('/summary/save')
+      .set('Cookie', cookie)
+      .send({ summary: repeat.body.summary, sourceName: 'notes.txt' })
+      .expect(201);
+    expect(kept.body).toMatchObject({
+      saved: true,
+      entry: { title: 'Study Room Booking', sourceName: 'notes.txt' },
+    });
+    expect(kept.body.entry.id).not.toBe(first.body.entry.id);
+    expect(await count()).toBe(before + 2);
+
+    // Another user's saved generations are never compared
+    fetchMock.mockResolvedValueOnce(booking());
+    const other = await generate(otherCookie);
+    expect(other.body).toMatchObject({ saved: true, matches: [] });
+
+    await request(app!.getHttpServer())
+      .post('/summary/save')
+      .set('Cookie', cookie)
+      .send({ summary: { title: 'Not a generation' } })
+      .expect(400);
+    await request(app!.getHttpServer())
+      .post('/summary/save')
+      .send({ summary: repeat.body.summary })
+      .expect(401);
+    expect(await count()).toBe(before + 2);
   });
 });

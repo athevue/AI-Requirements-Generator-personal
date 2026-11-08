@@ -9,6 +9,7 @@ import {
   type RequirementRow,
   serializeRequirementRows,
 } from './requirement-rows.js';
+import { findSimilar } from './similarity.js';
 
 @Injectable()
 export class GenerationHistoryService {
@@ -68,6 +69,18 @@ export class GenerationHistoryService {
       );
     }
     if (!entry) throw new NotFoundException('Generation not found');
+  }
+
+  // Compares a new generation with the user's saved ones. A failed check is
+  // reported as unchecked so the caller can still save.
+  async checkSimilarity(userId: string, summary: string) {
+    try {
+      const saved = await this.repository.listForSimilarity(userId, 500);
+      return { checked: true, matches: findSimilar(summary, saved) };
+    } catch {
+      this.logger.error('Could not check for similar generations');
+      return { checked: false, matches: [] };
+    }
   }
 
   async record(
