@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Req,
   UploadedFile,
@@ -13,37 +14,106 @@ import {
 import { SummaryService } from './summary.service.js';
 import type { AuthedRequest } from '../auth/auth.guard.js';
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const sourceUpload = FileInterceptor('file', {
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    fieldSize: 10 * 1024 * 1024,
+    files: 1,
+    fields: 2,
+  },
+});
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function validateGenerationId(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+    throw new BadRequestException('generationId must be a UUID');
+  }
+  return value;
+}
+
 @Controller('summary') // Creating summary endpoint URL path
 export class SummaryController {
   constructor(private readonly summaryService: SummaryService) {}
 
+  @Get('ollama-config')
+  getOllamaConfig() {
+    return this.summaryService.getOllamaConfig();
+  }
+
+  @Post('ollama')
+  saveOllamaResult(@Req() request: AuthedRequest, @Body() body: unknown) {
+    if (!isRecord(body)) {
+      throw new BadRequestException('A JSON object is required');
+    }
+
+    const { output, sourceName } = body;
+    const generationId = validateGenerationId(body['generationId']);
+    if (
+      typeof output !== 'string' ||
+      !output.trim() ||
+      output.length > 1_000_000
+    ) {
+      throw new BadRequestException(
+        'output must be a non-empty string no longer than 1,000,000 characters',
+      );
+    }
+    if (
+      sourceName !== undefined &&
+      (typeof sourceName !== 'string' ||
+        !sourceName.trim() ||
+        sourceName.length > 255)
+    ) {
+      throw new BadRequestException(
+        'sourceName must be a non-empty string no longer than 255 characters',
+      );
+    }
+
+    return this.summaryService.saveOllamaResult(
+      output.trim(),
+      request.userId,
+      sourceName,
+      generationId,
+    );
+  }
+
   @Post()
-  @UseInterceptors(
-    // Accepts one file up to 10 MB and text plus an optional generation ID
-    FileInterceptor('file', {
-      limits: {
-        fileSize: 10 * 1024 * 1024,
-        fieldSize: 10 * 1024 * 1024,
-        files: 1,
-        fields: 2,
-      },
-    }),
-  )
+  @UseInterceptors(sourceUpload)
   async summarize(
     @Req() request: AuthedRequest,
     @Body('text') text: unknown,
     @UploadedFile() file?: { originalname: string; buffer: Buffer },
     @Body('generationId') generationId?: unknown,
   ) {
-    if (
-      generationId !== undefined &&
-      (typeof generationId !== 'string' ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          generationId,
-        ))
-    ) {
-      throw new BadRequestException('generationId must be a UUID');
-    }
+    const validatedGenerationId = validateGenerationId(generationId);
+    const source = await this.extractSource(text, file);
+    return this.summaryService.summarize(
+      source,
+      request.userId,
+      file?.originalname,
+      validatedGenerationId,
+    );
+  }
+
+  @Post('extract')
+  @UseInterceptors(sourceUpload)
+  async extract(
+    @Body('text') text: unknown,
+    @UploadedFile() file?: { originalname: string; buffer: Buffer },
+  ) {
+    return { text: await this.extractSource(text, file) };
+  }
+
+  private async extractSource(
+    text: unknown,
+    file?: { originalname: string; buffer: Buffer },
+  ): Promise<string> {
     if (file) {
       // Use one input source per request
       if (text !== undefined && text !== '') {
@@ -101,18 +171,14 @@ export class SummaryController {
 
     const wordCount = text.match(/\S+/g)?.length ?? 0;
     if (wordCount > 20_000) {
-      const source = file ? 'The uploaded document contains' : 'Your description contains';
+      const source = file
+        ? 'The uploaded document contains'
+        : 'Your description contains';
       throw new BadRequestException(
         `${source} ${wordCount.toLocaleString('en-US')} words. The limit is 20,000 words.`,
       );
     }
 
-    // Returning generated summary as JSON for the frontend to fetch
-    return this.summaryService.summarize(
-      text.trim(),
-      request.userId,
-      file?.originalname,
-      generationId,
-    );
+    return text.trim();
   }
 }

@@ -39,7 +39,8 @@
               role="tooltip"
               class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
             >
-              Type or paste a project description, meeting notes, or a meeting transcript, or upload a file.
+              Type or paste a project description, meeting notes, or a meeting transcript, or upload
+              a file.
             </div>
           </div>
         </div>
@@ -74,6 +75,79 @@
             </div>
           </div>
 
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1">
+              <label for="generation-provider" class="text-sm font-semibold text-ink">
+                AI provider
+              </label>
+              <select
+                id="generation-provider"
+                class="w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink focus:border-link focus:outline-none"
+                [value]="provider()"
+                [disabled]="isGenerating() || editing()"
+                (change)="onProviderChanged($event)"
+              >
+                <option value="openrouter">OpenRouter (default)</option>
+                <option value="local">Local model</option>
+              </select>
+            </div>
+            @if (provider() === 'local') {
+              <div class="flex flex-col gap-1">
+                <label for="ollama-endpoint" class="text-sm font-semibold text-ink">
+                  Local model endpoint
+                </label>
+                <input
+                  id="ollama-endpoint"
+                  type="url"
+                  autocomplete="url"
+                  class="w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink focus:border-link focus:outline-none"
+                  [value]="ollamaEndpoint()"
+                  [disabled]="isGenerating() || editing()"
+                  aria-describedby="local-endpoint-hint"
+                  (input)="onOllamaEndpointInput($event)"
+                  (change)="onOllamaEndpointChanged($event)"
+                />
+                <p id="local-endpoint-hint" class="text-xs text-slate-500">
+                  Ollama API base URL. Models are scanned automatically after editing.
+                </p>
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <label for="ollama-model" class="text-sm font-semibold text-ink">
+                  Available models
+                </label>
+                <div class="flex gap-2">
+                  <select
+                    id="ollama-model"
+                    class="min-w-0 flex-1 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink focus:border-link focus:outline-none"
+                    [value]="selectedOllamaModel()"
+                    [disabled]="
+                      loadingOllamaModels() ||
+                      ollamaModels().length === 0 ||
+                      isGenerating() ||
+                      editing()
+                    "
+                    (change)="onOllamaModelChanged($event)"
+                  >
+                    @for (model of ollamaModels(); track model) {
+                      <option [value]="model">{{ model }}</option>
+                    }
+                  </select>
+                  <button
+                    type="button"
+                    class="shrink-0 rounded-md border border-line px-3 py-2 text-sm font-semibold text-link hover:bg-slate-50 disabled:opacity-70"
+                    [disabled]="loadingOllamaModels() || isGenerating() || editing()"
+                    (click)="refreshOllamaModels()"
+                  >
+                    {{ loadingOllamaModels() ? 'Checking...' : 'Refresh' }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+          @if (provider() === 'local' && ollamaModelError()) {
+            <p role="alert" class="text-sm text-red-600">{{ ollamaModelError() }}</p>
+          }
+
           <div
             class="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400"
           >
@@ -88,7 +162,11 @@
         <div class="flex shrink-0 flex-col items-end border-t border-line pt-3">
           <button
             type="button"
-            [disabled]="isGenerating() || editing()"
+            [disabled]="
+              isGenerating() ||
+              editing() ||
+              (provider() === 'local' && (loadingOllamaModels() || !selectedOllamaModel()))
+            "
             (click)="generateRequirements()"
             class="flex items-center justify-center gap-2 rounded-md bg-link px-4 py-2 text-sm font-semibold text-white disabled:opacity-70 disabled:cursor-not-allowed sm:w-auto"
           >

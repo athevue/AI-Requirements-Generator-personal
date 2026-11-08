@@ -42,6 +42,46 @@ test('application starts without browser errors', async ({ page }) => {
   expect(pageErrors).toEqual([]);
 });
 
+test('Local scans a custom endpoint and generates using its selected model', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('http://localhost:11434/api/tags', (route) =>
+    route.fulfill({ json: { models: [{ name: 'default-model' }] } }),
+  );
+  await page.route('http://localhost:12345/api/tags', (route) =>
+    route.fulfill({ json: { models: [{ name: 'model-a' }, { name: 'model-b' }] } }),
+  );
+  await page.route('http://localhost:3000/summary/ollama-config', (route) =>
+    route.fulfill({ json: { systemPrompt: 'Shared instructions', schema: { type: 'object' } } }),
+  );
+  let generatedModel = '';
+  await page.route('http://localhost:12345/api/generate', (route) => {
+    generatedModel = route.request().postDataJSON().model;
+    return route.fulfill({ json: { response: '{"generated":true}' } });
+  });
+  await page.route('http://localhost:3000/summary/ollama', (route) =>
+    route.fulfill({
+      json: {
+        summary: 'Feature: Local booking - Book rooms',
+        saved: true,
+        entry: { id: 'local-id' },
+      },
+    }),
+  );
+  await page.goto('/create');
+  await page.getByLabel('AI provider').selectOption({ label: 'Local model' });
+  const endpoint = page.getByLabel('Local model endpoint');
+  await expect(endpoint).toHaveValue('http://localhost:11434');
+  await expect(page.getByLabel('Available models')).toHaveValue('default-model');
+  await endpoint.fill('http://localhost:12345/');
+  await endpoint.press('Tab');
+  await expect(page.getByLabel('Available models')).toHaveValue('model-a');
+  await page.getByLabel('Available models').selectOption('model-b');
+  await page.getByLabel('Source text', { exact: true }).fill('Build a booking app');
+  await page.getByRole('button', { name: 'Generate requirements' }).click();
+  await expect(page.getByRole('heading', { name: 'Feature: Local booking' })).toBeVisible();
+  expect(generatedModel).toBe('model-b');
+});
+
 test('successful generation appears in Dashboard history after refresh', async ({
   page,
 }, testInfo) => {
