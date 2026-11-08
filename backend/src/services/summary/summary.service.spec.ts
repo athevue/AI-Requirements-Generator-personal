@@ -170,11 +170,29 @@ describe('SummaryService OpenRouter', () => {
     await service().summarize('text', 'user-1');
     expect(body().models).toEqual(['primary', 'backup']);
   });
-  it('provides Ollama with the shared prompt and provider schema', () => {
+  it('provides Ollama with the full schema including feature and dependency constraints', () => {
     expect(service().getOllamaConfig()).toEqual({
       systemPrompt: expect.stringContaining('Return ONLY one JSON object'),
       schema: expect.objectContaining({
         required: ['schemaVersion', 'title', 'description', 'features'],
+        properties: expect.objectContaining({
+          features: expect.objectContaining({
+            maxItems: 1,
+            items: expect.objectContaining({
+              properties: expect.objectContaining({
+                pbis: expect.objectContaining({
+                  items: expect.objectContaining({
+                    properties: expect.objectContaining({
+                      dependsOn: expect.objectContaining({
+                        items: { type: 'string', pattern: '^PBI-[1-9][0-9]*$' },
+                      }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
       }),
     });
   });

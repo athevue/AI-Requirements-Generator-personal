@@ -164,6 +164,7 @@ describe('HomePage', () => {
         prompt: 'Build a room booking app',
         system: 'shared instructions',
         format: { type: 'object' },
+        options: { temperature: 0 },
         stream: false,
       });
       expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toMatchObject({
@@ -171,6 +172,84 @@ describe('HomePage', () => {
         sourceName: 'Text description',
       });
       expect(page.querySelector('#results')?.textContent).toContain('Feature: Booking');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it.each([true, false])(
+    'repairs invalid local output once (repair succeeds: %s)',
+    async (succeeds) => {
+      let validations = 0;
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith('/ollama-config')) {
+          return new Response(JSON.stringify({ systemPrompt: 'instructions', schema: {} }));
+        }
+        if (url.endsWith('/api/generate')) {
+          return new Response(JSON.stringify({ response: '{"previous":"output"}' }));
+        }
+        if (url.endsWith('/summary/ollama')) {
+          validations++;
+          return validations === 2 && succeeds
+            ? new Response(
+                JSON.stringify({ summary: 'Feature: Booking - Reserve rooms', saved: true }),
+              )
+            : new Response(
+                JSON.stringify({
+                  message:
+                    'Ollama returned invalid requirements: PBI dependencies must reference other existing PBI IDs.',
+                }),
+                { status: 400 },
+              );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+      try {
+        const page = TestBed.createComponent(HomePage).componentInstance;
+        page['provider'].set('local');
+        page['selectedOllamaModel'].set('qwen2.5:0.5b');
+        page['sourceText'].set('Build a booking app');
+        await page['generateRequirements']();
+        const calls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/generate'));
+        expect(calls).toHaveLength(2);
+        const repair = JSON.parse(String(calls[1][1]?.body)).prompt;
+        expect(repair).toContain('Build a booking app');
+        expect(repair).toContain('PBI dependencies must reference');
+        expect(repair).toContain('{"previous":"output"}');
+        expect(validations).toBe(2);
+        expect(page['isGenerating']()).toBe(false);
+        if (succeeds) {
+          expect(page['generationError']()).toBe('');
+          expect(page['generatedSummary']()).toContain('Feature: Booking');
+        } else {
+          expect(page['generationError']()).toContain('invalid requirements');
+          expect(page['generatedSummary']()).toBe('');
+        }
+      } finally {
+        fetchMock.mockRestore();
+      }
+    },
+  );
+
+  it('does not retry local output when history saving fails', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ systemPrompt: 'instructions', schema: {} })),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ response: '{"output":true}' })))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Storage unavailable' }), { status: 503 }),
+      );
+    try {
+      const page = TestBed.createComponent(HomePage).componentInstance;
+      page['provider'].set('local');
+      page['selectedOllamaModel'].set('model');
+      page['sourceText'].set('Build a booking app');
+      await page['generateRequirements']();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(page['generationError']()).toBe('Storage unavailable');
     } finally {
       fetchMock.mockRestore();
     }

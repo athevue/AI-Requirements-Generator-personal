@@ -20,9 +20,11 @@ In Create Requirements, select **Local model** under AI provider. The endpoint d
 2. Select **Local model** and enter your endpoint. Available models are scanned automatically after you finish editing the address. Use **Refresh** to scan again.
 3. Choose a model, enter text or upload a TXT, PDF, or DOCX file, then select **Generate requirements**. Results are saved to your Dashboard.
 
-If the browser cannot connect, make sure Ollama is running and allows requests from the app. Set `OLLAMA_ORIGINS` to the frontend address (normally `http://localhost:4200`) and restart Ollama. 
+If the browser cannot connect, make sure Ollama is running and allows requests from the app. Set `OLLAMA_ORIGINS` to the frontend address (normally `http://localhost:4200`) and restart Ollama.
 
 Use only endpoints you trust: your source text is sent there. Uploaded documents are first processed by the backend. If local generation fails, the app shows an error rather than switching to OpenRouter.
+
+Local models receive the full requirements schema. If generated output fails validation, the app asks the same model to correct it once. If it still fails, try a larger model; small models may struggle with detailed requirements and dependency rules.
 
 ## Code scaffolding
 

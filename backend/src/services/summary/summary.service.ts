@@ -8,6 +8,7 @@ import { GenerationHistoryService } from '../../features/generation-history/gene
 import {
   parseRequirementsDocument,
   PROVIDER_REQUIREMENTS_SCHEMA,
+  REQUIREMENTS_SCHEMA,
 } from './requirements-contract.js';
 import { SUMMARY_INSTRUCTIONS } from './summary.instructions.js';
 
@@ -74,7 +75,7 @@ export class SummaryService {
   getOllamaConfig() {
     return {
       systemPrompt: SUMMARY_INSTRUCTIONS,
-      schema: PROVIDER_REQUIREMENTS_SCHEMA,
+      schema: REQUIREMENTS_SCHEMA,
     };
   }
 
