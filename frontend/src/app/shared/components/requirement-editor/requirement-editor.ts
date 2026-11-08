@@ -35,6 +35,16 @@ import { RequirementsContent } from '../requirements-content/requirements-conten
   imports: [FormsModule, DatePipe, RequirementsContent],
   providers: [RequirementEditorController],
   templateUrl: './requirement-editor.html',
+  styles: `
+    @keyframes moved-requirement {
+      from { background-color: #dbeafe; }
+      to { background-color: white; }
+    }
+    .requirement-moved { animation: moved-requirement 2.5s ease-out; }
+    @media (prefers-reduced-motion: reduce) {
+      .requirement-moved { animation: none; background-color: #dbeafe; }
+    }
+  `,
 })
 export class RequirementEditor implements OnInit, AfterViewInit {
   readonly summary = input.required<string>();
@@ -52,6 +62,9 @@ export class RequirementEditor implements OnInit, AfterViewInit {
   protected readonly previewRows = computed(() => this.controller.items().map((item) => item.row));
   protected readonly types = REQUIREMENT_TYPES;
   protected readonly saving = signal(false);
+  protected readonly movedId = signal<string | null>(null);
+  private moveTimer: ReturnType<typeof setTimeout> | null = null;
+  private observedMove: { id: string } | null = null;
   protected readonly dragging = signal<string | null>(null);
   protected readonly dropTarget = signal<{ id: string; position: DropPosition } | null>(null);
   protected readonly saveError = signal('');
@@ -64,9 +77,21 @@ export class RequirementEditor implements OnInit, AfterViewInit {
     viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.stopDragScroll());
+    this.destroyRef.onDestroy(() => {
+      this.stopDragScroll();
+      if (this.moveTimer !== null) clearTimeout(this.moveTimer);
+    });
     afterRenderEffect(() => {
-      const id = this.controller.selectedId();
+      const move = this.controller.lastMove();
+      const justMoved = move !== null && move !== this.observedMove;
+      this.observedMove = move;
+      const selectedId = this.controller.selectedId();
+      const id = justMoved ? move.id : selectedId;
+      if (justMoved) {
+        this.movedId.set(id);
+        if (this.moveTimer !== null) clearTimeout(this.moveTimer);
+        this.moveTimer = setTimeout(() => this.movedId.set(null), 3000);
+      }
       const target = this.dialog().nativeElement.querySelector<HTMLElement>(
         `[data-item-id="${id}"]`,
       );
@@ -74,7 +99,17 @@ export class RequirementEditor implements OnInit, AfterViewInit {
       if (target && viewport) {
         const top = target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
         if (top < 0 || top > viewport.clientHeight - 48) {
-          viewport.scrollTop += top - 8;
+          const scrollTop = viewport.scrollTop + top - 8;
+          if (justMoved && typeof viewport.scrollTo === 'function') {
+            viewport.scrollTo({
+              top: scrollTop,
+              behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+                ? 'instant'
+                : 'smooth',
+            });
+          } else {
+            viewport.scrollTop = scrollTop;
+          }
         }
       }
     });
