@@ -12,11 +12,17 @@ npm start
 
 Once the server is running, open `http://localhost:4200/`. Start the backend separately with a configured PostgreSQL database and Gemini credentials to use signup, login, and requirements generation. A session cookie keeps login active after refresh.
 
-## Local model endpoint
+## (Optional) Local model endpoint
 
-In Create Requirements, select **Local model** under AI provider. The endpoint defaults to `http://localhost:11434`. Enter an HTTP or HTTPS Ollama API base URL to use another endpoint. The app scans installed models automatically when Local model is selected and when an endpoint edit is committed (blur or Enter). **Refresh** scans again; select any available model before generating. No models are installed by the app.
+In Create Requirements, select **Local model** under AI provider. The endpoint defaults to `http://localhost:11434`. Enter an Ollama API URL to use another endpoint. No models are installed by the app.
 
-The browser calls the selected endpoint's `/api/tags` and `/api/generate` directly. It must support the Ollama API and allow the frontend origin through CORS; for Ollama, configure `OLLAMA_ORIGINS` with the exact frontend origin and restart the service. Browser local-network permissions and HTTPS/mixed-content restrictions may also apply. Use only trusted endpoints: source text is sent to the selected endpoint. TXT/PDF/DOCX uploads first go to the authenticated backend extraction endpoint, which reuses the same parsers and validation as OpenRouter generation and returns text to the browser. The backend validates generated output and saves it to the signed-in user's Dashboard history. Connection, empty-model-list, and invalid-endpoint errors are displayed without falling back to OpenRouter.
+1. Start Ollama with at least one model installed.
+2. Select **Local model** and enter your endpoint. Available models are scanned automatically after you finish editing the address. Use **Refresh** to scan again.
+3. Choose a model, enter text or upload a TXT, PDF, or DOCX file, then select **Generate requirements**. Results are saved to your Dashboard.
+
+If the browser cannot connect, make sure Ollama is running and allows requests from the app. Set `OLLAMA_ORIGINS` to the frontend address (normally `http://localhost:4200`) and restart Ollama. 
+
+Use only endpoints you trust: your source text is sent there. Uploaded documents are first processed by the backend. If local generation fails, the app shows an error rather than switching to OpenRouter.
 
 ## Code scaffolding
 
