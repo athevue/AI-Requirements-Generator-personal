@@ -23,8 +23,8 @@ Database:
 
 AI:
 
-- Google Gemini
-- Google Gen AI SDK
+- OpenRouter Google Gemini
+- OpenRouter API with a fallback OpenAI Model
 
 Version Control:
 
@@ -82,7 +82,7 @@ cd backend
 npm run start:dev
 ```
 
-The default NestJS starter responds at http://localhost:3000/.
+The API listens at http://localhost:3000/. Create Requirements sends text, TXT, PDF, and DOCX files to `POST /summary` for Gemini generation through OpenRouter. Signup and login use `POST /auth/signup` and `POST /auth/login` with the PostgreSQL `users` table. A session cookie keeps login active after refresh.
 
 ## Full verification
 

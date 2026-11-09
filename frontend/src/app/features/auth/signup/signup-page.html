@@ -1,17 +1,32 @@
-<div class="min-h-screen bg-canvas">
-  <header class="flex h-[60px] items-center justify-center bg-frame">
-    <a routerLink="/" aria-label="Back to dashboard"><app-urban-science-brand /></a>
+<div class="flex h-dvh flex-col overflow-hidden bg-canvas">
+  <header class="shrink-0 bg-frame text-white">
+    <div class="relative flex h-[60px] items-center px-5">
+      <span
+        class="hidden whitespace-nowrap text-xs font-semibold sm:inline md:text-sm lg:text-base"
+      >
+        AI Requirements Generator
+      </span>
+      <div class="absolute left-1/2 -translate-x-1/2 [&_img]:w-[160px] lg:[&_img]:w-[200px]">
+        <app-urban-science-brand />
+      </div>
+    </div>
   </header>
 
-  <main class="flex justify-center px-5 pt-12">
+  <section class="shrink-0 border-b border-line bg-white" aria-labelledby="page-heading">
+    <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-4">
+      <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">
+        Create your account
+      </h1>
+    </div>
+  </section>
+
+  <main class="flex min-h-0 flex-1 justify-center px-4 py-3 sm:px-6 sm:py-6">
     <form
-      class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-white p-8 shadow-sm"
+      class="flex max-h-full w-full max-w-md flex-col gap-3 self-start overflow-y-auto overscroll-contain rounded-lg border border-line bg-white p-4 shadow-sm sm:p-6"
       [formGroup]="form"
       (ngSubmit)="submit()"
       novalidate
     >
-      <h1 class="text-2xl font-semibold text-ink">Create your account</h1>
-
       @if (error()) {
         <p role="alert" class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
           {{ error() }}
@@ -26,33 +41,84 @@
           class="mt-2 block w-full rounded-md border border-line px-4 py-3 font-normal"
         />
       </label>
-      @if (form.controls.email.touched && form.controls.email.invalid) {
-        <p class="text-xs text-red-600">Enter a valid email address.</p>
+      @if (form.controls.email.errors?.['taken']; as taken) {
+        <p class="text-xs text-red-600">
+          {{ taken }}. <a routerLink="/login" class="font-semibold text-link">Log in instead?</a>
+        </p>
+      } @else if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="text-xs text-red-600">Enter a valid email address, like name&#64;example.com.</p>
       }
 
-      <label class="text-sm font-semibold text-ink">
-        Username
-        <input
-          type="text"
-          formControlName="username"
-          class="mt-2 block w-full rounded-md border border-line px-4 py-3 font-normal"
-        />
-      </label>
-      @if (form.controls.username.touched && form.controls.username.invalid) {
-        <p class="text-xs text-red-600">3 to 30 letters, numbers, or underscores.</p>
-      }
+      <div>
+        <label for="password" class="text-sm font-semibold text-ink">Password</label>
+        <div class="relative mt-2">
+          <input
+            id="password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            aria-describedby="password-rules"
+            class="block w-full rounded-md border border-line py-3 pr-20 pl-4 font-normal"
+          />
+          <button
+            type="button"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword()"
+            class="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-link"
+          >
+            {{ showPassword() ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+      </div>
 
-      <label class="text-sm font-semibold text-ink">
-        Password
-        <input
-          type="password"
-          formControlName="password"
-          class="mt-2 block w-full rounded-md border border-line px-4 py-3 font-normal"
-        />
-      </label>
-      @if (form.controls.password.touched && form.controls.password.invalid) {
-        <p class="text-xs text-red-600">At least 8 characters.</p>
+      <!-- Checks off each rule as the user types. Missing rules turn red after a submit. -->
+      @if (submitted() && form.controls.password.invalid) {
+        <p class="-mt-2 text-xs text-red-600">Your password is missing the rules marked below.</p>
       }
+      <ul id="password-rules" class="-mt-2 flex flex-col gap-1 text-xs">
+        @for (rule of passwordChecklist(); track rule.label) {
+          <li
+            [class]="rule.met ? 'text-green-700' : submitted() ? 'text-red-600' : 'text-slate-500'"
+          >
+            <span aria-hidden="true">{{ rule.met ? '✓' : '○' }}</span>
+            {{ rule.label }}
+            <span class="sr-only">{{ rule.met ? '(done)' : '(not yet)' }}</span>
+          </li>
+        }
+      </ul>
+
+      <div>
+        <label for="confirm-password" class="text-sm font-semibold text-ink">
+          Confirm password
+        </label>
+        <div class="relative mt-2">
+          <input
+            id="confirm-password"
+            [type]="showConfirm() ? 'text' : 'password'"
+            formControlName="confirmPassword"
+            aria-describedby="password-match"
+            class="block w-full rounded-md border border-line py-3 pr-20 pl-4 font-normal"
+          />
+          <button
+            type="button"
+            (click)="showConfirm.set(!showConfirm())"
+            [attr.aria-label]="showConfirm() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showConfirm()"
+            class="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-link"
+          >
+            {{ showConfirm() ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+      </div>
+      <p id="password-match" aria-live="polite" class="-mt-2 text-xs">
+        @if (passwordsMatch() === true) {
+          <span class="text-green-700">✓ Passwords match</span>
+        } @else if (passwordsMatch() === false) {
+          <span class="text-red-600">Passwords do not match</span>
+        } @else if (form.controls.confirmPassword.touched) {
+          <span class="text-red-600">Confirm your password.</span>
+        }
+      </p>
 
       <button
         type="submit"

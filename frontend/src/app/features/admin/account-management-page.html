@@ -1,0 +1,261 @@
+<section class="shrink-0 border-b border-line bg-white" aria-labelledby="page-heading">
+  <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-4">
+    <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">Account Management</h1>
+  </div>
+</section>
+
+<main class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4">
+  <section
+    aria-labelledby="accounts-heading"
+    class="flex min-h-0 flex-col rounded-md border border-line bg-white"
+  >
+    <div class="flex min-h-[60px] shrink-0 items-center border-b border-line pl-5 sm:pl-6">
+      <h2 id="accounts-heading" class="flex-1 text-lg font-normal text-ink sm:text-xl">Accounts</h2>
+      <div
+        class="relative ml-4 flex w-[60px] shrink-0 self-stretch items-center justify-center border-l border-line text-accent sm:w-[76px]"
+      >
+        <button
+          type="button"
+          aria-label="About account management"
+          aria-describedby="accounts-help"
+          class="peer flex size-9 items-center justify-center rounded"
+        >
+          <span
+            aria-hidden="true"
+            class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+          ></span>
+        </button>
+        <div
+          id="accounts-help"
+          role="tooltip"
+          class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+        >
+          Admins can change roles and disable regular accounts. Only root can change admins, and
+          root is protected.
+        </div>
+      </div>
+    </div>
+    <div class="flex min-h-0 flex-col p-3 sm:p-5">
+      @if (notice()) {
+        <p role="status" class="mb-3 shrink-0 rounded bg-green-50 px-3 py-2 text-sm text-green-800">
+          {{ notice() }}
+        </p>
+      }
+      <div
+        role="region"
+        aria-label="Accounts table"
+        tabindex="0"
+        class="min-h-0 overflow-auto overscroll-contain"
+      >
+        <table class="w-full table-fixed text-left text-sm">
+          <caption class="sr-only">
+            Accounts
+          </caption>
+          <colgroup class="hidden sm:table-column-group">
+            <col class="w-[34%]" />
+            <col class="w-[13%]" />
+            <col class="w-[13%]" />
+            <col class="w-[22%]" />
+            <col class="w-[18%]" />
+          </colgroup>
+          <thead
+            class="max-sm:sr-only sm:sticky sm:top-0 sm:z-10 border-b border-line bg-white text-xs font-normal uppercase text-slate-500"
+          >
+            <tr>
+              <th scope="col" class="px-3 py-3 lg:px-6">Email / username</th>
+              <th scope="col" class="px-3 py-3 lg:px-5">Role</th>
+              <th scope="col" class="px-3 py-3 lg:px-5">Status</th>
+              <th scope="col" class="px-3 py-3 lg:px-5">Created</th>
+              <th scope="col" class="px-1 py-3 text-center lg:px-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="block sm:table-row-group" [attr.aria-busy]="loading()">
+            @if (loading() && accounts().length === 0) {
+              <tr>
+                <td colspan="5" class="px-3 py-8 text-slate-500 lg:px-6" role="status">
+                  Loading accounts…
+                </td>
+              </tr>
+            } @else if (loadError()) {
+              <tr>
+                <td colspan="5" class="px-3 py-8 lg:px-6">
+                  <p role="alert" class="text-red-700">{{ loadError() }}</p>
+                  <button
+                    type="button"
+                    (click)="load()"
+                    class="mt-3 rounded text-link underline underline-offset-4"
+                  >
+                    Try again
+                  </button>
+                </td>
+              </tr>
+            } @else {
+              @for (account of accounts(); track account.id) {
+                <tr
+                  class="grid grid-cols-[minmax(0,1fr)_auto] border-b border-line last:border-0 sm:table-row"
+                >
+                  <td
+                    class="col-span-2 min-w-0 break-words px-3 pb-2 pt-4 font-medium text-ink sm:py-4 lg:px-6"
+                  >
+                    {{ account.email }}
+                    @if (account.id === me()?.id) {
+                      <span class="font-normal text-slate-500">(you)</span>
+                    }
+                  </td>
+                  <td class="min-w-0 px-3 py-1 text-ink sm:py-4 lg:px-5">
+                    <span class="block text-xs text-slate-500 sm:hidden">Role</span>
+                    {{ roleLabels[account.role] }}
+                  </td>
+                  <td class="col-start-1 min-w-0 px-3 py-1 sm:py-4 lg:px-5">
+                    <span class="block text-xs text-slate-500 sm:hidden">Status</span>
+                    @if (account.disabled) {
+                      <span class="text-slate-500">Disabled</span>
+                    } @else {
+                      <span class="text-ink">Active</span>
+                    }
+                  </td>
+                  <td class="col-start-1 min-w-0 px-3 pb-4 pt-1 text-slate-500 sm:py-4 lg:px-5">
+                    <span class="block text-xs sm:hidden">Created</span>
+                    <time [attr.datetime]="account.createdAt">{{
+                      account.createdAt | date: 'MMM d, y, h:mm a'
+                    }}</time>
+                  </td>
+                  <td
+                    class="col-start-2 row-span-3 row-start-2 self-center px-1 py-2 text-center sm:py-4 lg:px-3"
+                  >
+                    <div class="flex items-center justify-center">
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        [attr.aria-label]="'Edit ' + account.email"
+                        [title]="canEdit(account) ? 'Edit account' : protectedReason(account)"
+                        [disabled]="!canEdit(account)"
+                        (click)="openEditDialog(account)"
+                        class="flex size-10 shrink-0 items-center justify-center rounded text-link enabled:hover:bg-canvas disabled:cursor-default disabled:text-slate-400"
+                      >
+                        <span
+                          aria-hidden="true"
+                          class="size-5 bg-current [mask-image:url('/pen-to-square-solid-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                        ></span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="px-3 py-8 text-slate-500 lg:px-6">
+                    No accounts to display.
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog
+  #accountDialog
+  (close)="onDialogClosed()"
+  (cancel)="onDialogCancel($event)"
+  aria-labelledby="account-dialog-title"
+  class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md overflow-hidden rounded-md border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-frame/50"
+>
+  @if (editing(); as account) {
+    <form (submit)="$event.preventDefault(); save()">
+      <div
+        class="grid grid-cols-[minmax(0,1fr)_2.25rem] gap-3 border-b border-line bg-canvas px-5 py-5 sm:px-6"
+      >
+        <div class="min-w-0">
+          <h2 id="account-dialog-title" class="break-words text-lg font-normal sm:text-xl">
+            Edit account
+          </h2>
+          <p class="mt-2 break-words text-sm text-slate-500">{{ account.email }}</p>
+        </div>
+        <button
+          type="button"
+          aria-label="Close"
+          [disabled]="saving()"
+          (click)="closeDialog()"
+          class="flex size-9 shrink-0 items-center justify-center self-start rounded text-2xl text-accent hover:bg-white"
+        >
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-5 px-5 py-5 text-sm sm:px-6">
+        <div>
+          <label for="role-select" class="block font-semibold text-ink">Role</label>
+          <select
+            id="role-select"
+            class="mt-2 min-h-10 w-full rounded border border-line bg-white px-3 py-2 text-ink focus:border-link focus:outline-none"
+            (change)="selectRole($event)"
+          >
+            @for (option of roleOptions; track option.value) {
+              <option
+                [value]="option.value"
+                [selected]="option.value === selectedRole()"
+                [disabled]="option.value === 'admin' && selectedStatus() === 'disabled'"
+              >
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <p class="mt-2 text-slate-500">{{ roleDescription(selectedRole()) }}</p>
+          @if (selectedStatus() === 'disabled') {
+            <p class="mt-1 text-slate-500">Disabled accounts can't be made admins.</p>
+          }
+        </div>
+        <div>
+          <label for="status-select" class="block font-semibold text-ink">Status</label>
+          <select
+            id="status-select"
+            class="mt-2 min-h-10 w-full rounded border border-line bg-white px-3 py-2 text-ink focus:border-link focus:outline-none"
+            (change)="selectStatus($event)"
+          >
+            @for (option of statusOptions; track option.value) {
+              <option
+                [value]="option.value"
+                [selected]="option.value === selectedStatus()"
+                [disabled]="option.value === 'disabled' && selectedRole() === 'admin'"
+              >
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <p class="mt-2 text-slate-500">{{ statusDescription(selectedStatus()) }}</p>
+          @if (selectedRole() === 'admin') {
+            <p class="mt-1 text-slate-500">
+              Admins can't be disabled. Change the role to User first.
+            </p>
+          }
+        </div>
+        @if (dialogError()) {
+          <p role="alert" class="text-red-700">{{ dialogError() }}</p>
+        }
+      </div>
+
+      <footer
+        class="flex items-center justify-end gap-3 border-t border-line bg-canvas px-5 py-3 sm:px-6"
+      >
+        <button
+          type="button"
+          [disabled]="saving()"
+          (click)="closeDialog()"
+          class="min-h-10 rounded border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-white/70"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="saving() || !hasChanges()"
+          class="min-h-10 rounded bg-link px-4 py-2 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-50"
+        >
+          {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+      </footer>
+    </form>
+  }
+</dialog>

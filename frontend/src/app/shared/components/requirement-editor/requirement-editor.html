@@ -1,0 +1,531 @@
+<dialog
+  #editorDialog
+  [attr.aria-label]="editMode() ? 'Edit requirements' : 'Generated requirements'"
+  (cancel)="onDialogCancel($event)"
+  (pointerdown)="onBackdropPointerDown($event)"
+  (click)="onBackdropClick($event)"
+  class="fixed inset-0 m-auto h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-7xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-md border border-line bg-white p-0 text-ink shadow-xl open:grid backdrop:bg-frame/50 sm:h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-4rem)] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-[minmax(0,1fr)_auto]"
+>
+  <section
+    aria-labelledby="editor-requirements-heading"
+    class="order-2 flex min-h-0 min-w-0 flex-col px-4 py-4 md:order-1 sm:px-6 sm:py-5"
+    [attr.aria-busy]="saving()"
+  >
+    <div
+      class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line pb-3"
+    >
+      <h3 id="editor-requirements-heading" class="text-lg font-normal text-ink sm:text-xl">
+        Generated requirements
+      </h3>
+      @if (editMode()) {
+        <div class="flex items-center gap-2" role="group" aria-label="Requirement actions">
+          <button
+            type="button"
+            (click)="controller.add()"
+            [disabled]="saving()"
+            class="inline-flex min-h-9 items-center gap-1 rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold text-link hover:bg-canvas disabled:opacity-40"
+          >
+            <span aria-hidden="true" class="text-lg leading-none">+</span> Add requirement
+          </button>
+          <button
+            type="button"
+            aria-label="Undo"
+            title="Undo last change"
+            (click)="controller.undo()"
+            [disabled]="saving() || !controller.canUndo()"
+            class="flex size-9 items-center justify-center rounded border border-line text-link hover:bg-canvas disabled:opacity-40"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12"
+              />
+            </svg>
+          </button>
+        </div>
+      }
+    </div>
+    @if (editMode()) {
+      <p class="mt-2 shrink-0 text-xs text-slate-500">
+        Select a requirement to edit. Drag to reorder, or drop onto a compatible parent to nest it.
+        Drag near the list edges to scroll.
+      </p>
+      <div
+        (dragover)="scrollWhileDragging($event)"
+        (dragleave)="leaveDragViewport($event)"
+        (drop)="endDrag()"
+        data-requirement-list
+        style="overflow-anchor: none"
+        role="region"
+        aria-label="Requirement editor"
+        tabindex="0"
+        class="relative mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-2 text-sm leading-6"
+      >
+        @for (item of controller.tree(); track item.id) {
+          <article
+            [attr.data-item-id]="item.id"
+            [class.requirement-moved]="movedId() === item.id"
+            [attr.data-selected]="controller.selectedId() === item.id"
+            [class]="
+              controller.selectedId() === item.id
+                ? 'rounded border border-link/50 bg-white ring-1 ring-link/10'
+                : 'rounded border border-transparent hover:border-line'
+            "
+            [style.margin-left.px]="item.depth * 10"
+          >
+            <div
+              class="relative flex items-start"
+              (dragover)="dragOver($event, item.id)"
+              (dragleave)="dropTarget.set(null)"
+              (drop)="dropRequirement($event, item.id)"
+              [class.border-t-2]="
+                dropTarget()?.id === item.id && dropTarget()?.position === 'before'
+              "
+              [class.border-b-2]="
+                dropTarget()?.id === item.id && dropTarget()?.position === 'after'
+              "
+              [class.bg-sky-100]="
+                dropTarget()?.id === item.id && dropTarget()?.position === 'inside'
+              "
+              [class.opacity-50]="dragging() === item.id"
+              style="border-color: var(--color-link, #2563eb)"
+            >
+              <button
+                type="button"
+                [attr.aria-label]="'Drag ' + item.name"
+                title="Drag to move requirement and its children"
+                [draggable]="!saving()"
+                [disabled]="saving()"
+                (dragstart)="startDrag($event, item.id)"
+                (dragend)="endDrag()"
+                class="m-1 mt-2 flex size-8 shrink-0 cursor-grab items-center justify-center rounded text-slate-500 hover:bg-canvas active:cursor-grabbing disabled:opacity-40"
+              >
+                <span aria-hidden="true">⠿</span>
+              </button>
+              <button
+                type="button"
+                [attr.aria-label]="'Edit ' + item.name"
+                [attr.aria-expanded]="controller.selectedId() === item.id"
+                [disabled]="saving()"
+                (click)="controller.select(controller.selectedId() === item.id ? null : item.id)"
+                class="flex w-full min-w-0 items-start gap-2 p-3 text-left hover:bg-canvas/60 disabled:opacity-50"
+              >
+                <span
+                  [class]="
+                    item.row.type === 'feature'
+                      ? 'mt-0.5 shrink-0 rounded bg-purple-100 px-1.5 text-xs font-semibold text-purple-700'
+                      : item.row.type === 'task'
+                        ? 'mt-0.5 shrink-0 rounded bg-amber-100 px-1.5 text-xs font-semibold text-amber-800'
+                        : 'mt-0.5 shrink-0 rounded bg-sky-100 px-1.5 text-xs font-semibold text-sky-700'
+                  "
+                  aria-hidden="true"
+                  >{{
+                    item.row.type === 'feature'
+                      ? 'F'
+                      : item.row.type === 'task'
+                        ? 'T'
+                        : item.row.type === 'text'
+                          ? 'N'
+                          : 'B'
+                  }}</span
+                >
+                <span class="min-w-0 flex-1 break-words">
+                  <span class="block font-semibold">{{ item.name }}</span>
+                  @if (controller.selectedId() !== item.id && item.row.type !== 'text') {
+                    <span class="mt-1 block whitespace-pre-wrap text-slate-600">{{
+                      item.row.description
+                    }}</span>
+                    @if (metricText(item.row.metrics); as estimates) {
+                      <span class="mt-1 block text-xs text-slate-500">{{ estimates }}</span>
+                    }
+                  }
+                </span>
+                @if (movedId() === item.id) {
+                  <span class="rounded bg-sky-100 px-1.5 text-xs font-semibold text-link"
+                    >Moved</span
+                  >
+                }
+                @if (item.isNew) {
+                  <span class="rounded bg-sky-50 px-1.5 text-xs text-link">New</span>
+                }
+                <span aria-hidden="true" class="shrink-0 text-slate-400">{{
+                  controller.selectedId() === item.id ? '−' : '+'
+                }}</span>
+              </button>
+              @if (dropTarget()?.id === item.id) {
+                <span
+                  class="pointer-events-none absolute right-2 top-0 rounded bg-white px-1 text-xs font-semibold text-link"
+                >
+                  {{
+                    dropTarget()?.position === 'inside'
+                      ? 'Place inside'
+                      : dropTarget()?.position === 'before'
+                        ? 'Place before'
+                        : 'Place after'
+                  }}
+                </span>
+              }
+            </div>
+            @if (controller.selectedId() === item.id) {
+              <div class="border-t border-line px-3 pb-4 pt-3">
+                <fieldset [disabled]="saving()" class="min-w-0 space-y-3">
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label class="block text-xs font-semibold"
+                      >Type <span class="text-red-600" aria-hidden="true">*</span>
+                      <select
+                        aria-label="Type"
+                        [attr.aria-invalid]="controller.fieldError(item, 'type') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          controller.fieldError(item, 'type') ? item.id + '-type-error' : null
+                        "
+                        [style.border-color]="
+                          controller.fieldError(item, 'type') ? '#dc2626' : null
+                        "
+                        [ngModel]="item.row.type"
+                        (ngModelChange)="controller.updateField('type', $event)"
+                        (blur)="controller.endEditGroup()"
+                        required
+                        class="mt-1 w-full rounded border border-line bg-white px-2.5 py-2 text-sm font-normal"
+                      >
+                        <option value="" disabled>Select a type</option>
+                        @for (type of types; track type.value) {
+                          <option [value]="type.value">{{ type.label }}</option>
+                        }
+                        @if (item.row.type === 'text') {
+                          <option value="text">Note</option>
+                        }
+                      </select>
+                      @if (controller.fieldError(item, 'type'); as message) {
+                        <span
+                          [id]="item.id + '-type-error'"
+                          class="mt-1 block text-xs font-normal text-red-700"
+                          >{{ message }}</span
+                        >
+                      }
+                    </label>
+                    <label class="block text-xs font-semibold"
+                      >Parent
+                      @if (controller.requiresParent(item)) {
+                        <span class="text-red-600" aria-hidden="true">*</span>
+                      }
+                      <select
+                        aria-label="Parent"
+                        [attr.aria-invalid]="controller.fieldError(item, 'parent') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          controller.fieldError(item, 'parent') ? item.id + '-parent-error' : null
+                        "
+                        [style.border-color]="
+                          controller.fieldError(item, 'parent') ? '#dc2626' : null
+                        "
+                        [disabled]="!controller.requiresParent(item) && !item.parentId"
+                        [required]="controller.requiresParent(item)"
+                        [ngModel]="item.parentId ?? ''"
+                        (ngModelChange)="controller.moveTo($event || null)"
+                        class="mt-1 w-full rounded border border-line bg-white px-2.5 py-2 text-sm font-normal"
+                      >
+                        <option value="">
+                          {{
+                            controller.requiresParent(item)
+                              ? 'Select a parent'
+                              : item.row.type === 'feature'
+                                ? 'No parent required — top level'
+                                : item.row.type === 'text'
+                                  ? 'Top level'
+                                  : 'Select a type first'
+                          }}
+                        </option>
+                        @if (!currentParentIsOption()) {
+                          <option [value]="item.parentId" disabled>
+                            {{ parentLabel() }} (choose a compatible parent)
+                          </option>
+                        }
+                        @for (parent of controller.parentOptions(); track parent.id) {
+                          <option [value]="parent.id">
+                            {{ parent.row.label }}: {{ parent.row.title || 'Untitled requirement' }}
+                          </option>
+                        }
+                      </select>
+                      @if (controller.fieldError(item, 'parent'); as message) {
+                        <span
+                          [id]="item.id + '-parent-error'"
+                          class="mt-1 block text-xs font-normal text-red-700"
+                          >{{ message }}</span
+                        >
+                      }
+                    </label>
+                  </div>
+                  @if (
+                    !controller.fieldError(item, 'parent') && controller.placementError(item);
+                    as placementError
+                  ) {
+                    <p class="text-xs text-amber-800">{{ placementError }}</p>
+                  }
+                  @if (item.row.type !== 'text') {
+                    <label class="block text-xs font-semibold"
+                      >Title <span class="text-red-600" aria-hidden="true">*</span>
+                      <input
+                        aria-label="Title"
+                        [attr.aria-invalid]="controller.fieldError(item, 'title') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          controller.fieldError(item, 'title') ? item.id + '-title-error' : null
+                        "
+                        [style.border-color]="
+                          controller.fieldError(item, 'title') ? '#dc2626' : null
+                        "
+                        required
+                        maxlength="500"
+                        [ngModel]="item.row.title"
+                        (ngModelChange)="controller.updateField('title', $event)"
+                        (blur)="controller.endEditGroup()"
+                        class="mt-1 w-full rounded border border-line px-2.5 py-2 text-sm font-normal"
+                      />
+                      @if (controller.fieldError(item, 'title'); as message) {
+                        <span
+                          [id]="item.id + '-title-error'"
+                          class="mt-1 block text-xs font-normal text-red-700"
+                          >{{ message }}</span
+                        >
+                      }
+                    </label>
+                  }
+                  <label class="block text-xs font-semibold"
+                    >{{ item.row.type === 'text' ? 'Text' : 'Description' }}
+                    <span class="text-red-600" aria-hidden="true">*</span>
+                    <textarea
+                      [attr.aria-label]="item.row.type === 'text' ? 'Text' : 'Description'"
+                      [attr.aria-invalid]="
+                        controller.fieldError(item, 'description') ? 'true' : null
+                      "
+                      [attr.aria-describedby]="
+                        controller.fieldError(item, 'description')
+                          ? item.id + '-description-error'
+                          : null
+                      "
+                      [style.border-color]="
+                        controller.fieldError(item, 'description') ? '#dc2626' : null
+                      "
+                      [required]="item.isNew || item.row.type === 'text'"
+                      [ngModel]="item.row.description"
+                      (ngModelChange)="controller.updateField('description', $event)"
+                      (blur)="controller.endEditGroup()"
+                      rows="4"
+                      class="mt-1 w-full resize-y rounded border border-line px-2.5 py-2 text-sm font-normal"
+                    ></textarea>
+                    @if (controller.fieldError(item, 'description'); as message) {
+                      <span
+                        [id]="item.id + '-description-error'"
+                        class="mt-1 block text-xs font-normal text-red-700"
+                        >{{ message }}</span
+                      >
+                    }
+                  </label>
+                  @if (controller.editableMetrics(item.row.type).length) {
+                    <div class="grid grid-cols-2 gap-3">
+                      @for (name of controller.editableMetrics(item.row.type); track name) {
+                        <label class="block text-xs font-semibold"
+                          >{{ name }}
+                          <select
+                            [attr.aria-label]="name"
+                            [ngModel]="item.row.metrics[name] ?? ''"
+                            (ngModelChange)="controller.updateMetric(name, $event)"
+                            class="mt-1 w-full rounded border border-line bg-white px-2 py-2 text-sm font-normal"
+                          >
+                            <option value="">Not set</option>
+                            @for (
+                              value of controller.metricOptions(name, item.row.metrics[name]);
+                              track value
+                            ) {
+                              <option [value]="value">{{ value }}</option>
+                            }
+                          </select>
+                        </label>
+                      }
+                    </div>
+                  }
+                  <div
+                    class="flex flex-wrap gap-1 border-t border-line pt-2"
+                    role="group"
+                    aria-label="Selected requirement actions"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Delete requirement"
+                      (click)="requestDelete()"
+                      class="ml-auto rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </fieldset>
+              </div>
+            }
+          </article>
+        } @empty {
+          <p class="py-4 text-slate-500">
+            No requirements remain. Use Add requirement to create one, or Save to keep the empty
+            result.
+          </p>
+        }
+      </div>
+    } @else {
+      <div
+        role="region"
+        aria-label="Requirement content"
+        tabindex="0"
+        class="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2"
+      >
+        <app-requirements-content [rows]="previewRows()" />
+      </div>
+    }
+  </section>
+  <aside
+    aria-label="Generation details"
+    class="order-1 grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_2.25rem] gap-3 border-b border-line bg-canvas px-4 py-4 md:order-2 md:border-b-0 md:border-l sm:px-6 sm:py-5"
+  >
+    <div
+      role="region"
+      aria-label="Generation information"
+      tabindex="0"
+      class="max-h-[20dvh] min-h-0 min-w-0 overflow-y-auto overscroll-contain pr-1 md:max-h-none"
+    >
+      <div class="flex items-start gap-1">
+        <h2 class="min-w-0 break-words text-lg font-normal leading-8 sm:text-xl">{{ title() }}</h2>
+        @if (
+          canRename() && (editMode() || renameInViewMode()) && !saving() && generationId();
+          as id
+        ) {
+          <app-generation-title-dialog
+            [generationId]="id"
+            [title]="title()"
+            (saved)="titleSaved.emit($event)"
+          />
+        }
+      </div>
+      @if (updatedAt(); as updated) {
+        <p class="mt-2 text-sm text-slate-500">
+          Last updated:
+          <time [attr.datetime]="updated">{{ updated | date: 'MMM d, y, h:mm a' }}</time>
+        </p>
+      }
+      <section aria-labelledby="editor-sources-heading" class="mt-4 sm:mt-5">
+        <h3 id="editor-sources-heading" class="text-sm font-semibold text-ink">Sources</h3>
+        <p class="mt-2 break-words text-sm text-slate-500">
+          {{ sourceName() === 'Description' ? 'Text description' : sourceName() }}
+        </p>
+      </section>
+      @if (editMode()) {
+        <p class="mt-5 hidden text-xs leading-5 text-slate-500 md:block">
+          Edit the selected requirement on the left. Use Type and Parent to organize Features,
+          Backlog items, and Tasks.
+        </p>
+      }
+    </div>
+    <button
+      type="button"
+      autofocus
+      aria-label="Close generation"
+      title="Close editor"
+      [disabled]="saving()"
+      (click)="requestClose()"
+      class="flex size-9 shrink-0 items-center justify-center self-start rounded text-2xl text-accent hover:bg-white disabled:opacity-40"
+    >
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </aside>
+  <footer
+    class="order-3 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line bg-canvas px-4 py-3 sm:px-6 md:col-span-2"
+  >
+    <div class="min-w-0 flex-1 text-xs text-slate-500">
+      @if (controller.error() || saveError()) {
+        <p role="alert" class="text-red-700">{{ controller.error() || saveError() }}</p>
+      } @else {
+        <p role="status">
+          {{
+            saving()
+              ? 'Saving changes…'
+              : controller.status() || (controller.dirty() ? 'Unsaved changes' : '')
+          }}
+        </p>
+      }
+    </div>
+    @if (editMode()) {
+      <button
+        type="button"
+        [disabled]="saving()"
+        (click)="cancelEditing()"
+        class="min-h-10 rounded border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-white/70 disabled:opacity-40"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        aria-label="Save changes"
+        [disabled]="saving() || !controller.dirty()"
+        (click)="save()"
+        class="min-h-10 rounded bg-link px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+      >
+        {{ saving() ? 'Saving…' : 'Save' }}
+      </button>
+    } @else {
+      <button
+        type="button"
+        (click)="startEditing()"
+        class="min-h-10 rounded border border-link px-4 py-2 text-sm font-semibold text-link"
+      >
+        Edit requirements
+      </button>
+      <button
+        type="button"
+        (click)="exportRequirements()"
+        class="min-h-10 rounded bg-link px-4 py-2 text-sm font-semibold text-white"
+      >
+        Export
+      </button>
+    }
+  </footer>
+  <dialog
+    #confirmDialog
+    role="alertdialog"
+    [attr.aria-label]="confirmation() === 'delete' ? 'Delete requirement' : 'Discard changes?'"
+    (cancel)="dismissConfirmation($event)"
+    class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-black/30"
+  >
+    <h3 class="text-lg font-semibold">
+      {{ confirmation() === 'delete' ? 'Delete requirement?' : 'Discard changes?' }}
+    </h3>
+    <p class="mt-2 text-sm text-slate-500">
+      {{
+        confirmation() === 'delete'
+          ? 'Delete the selected requirement and its children? Undo can restore the complete group.'
+          : confirmation() === 'discard-edit'
+            ? 'Your changes will be discarded and you will return to view mode.'
+            : 'Your changes will be discarded if you close the editor.'
+      }}
+    </p>
+    <div class="mt-6 flex justify-end gap-3">
+      <button
+        type="button"
+        autofocus
+        (click)="dismissConfirmation()"
+        class="rounded border border-line px-3 py-2 text-sm"
+      >
+        {{ confirmation() === 'delete' ? 'Keep requirement' : 'Keep editing' }}
+      </button>
+      <button
+        type="button"
+        (click)="confirmAction()"
+        class="rounded bg-red-600 px-3 py-2 text-sm font-semibold text-white"
+      >
+        {{ confirmation() === 'delete' ? 'Delete' : 'Discard changes' }}
+      </button>
+    </div>
+  </dialog>
+</dialog>

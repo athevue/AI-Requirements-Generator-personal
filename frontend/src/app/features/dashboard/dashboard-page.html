@@ -1,0 +1,381 @@
+<section class="shrink-0 border-b border-line bg-white" aria-labelledby="page-heading">
+  <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-4">
+    <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">Dashboard</h1>
+  </div>
+</section>
+
+<main class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4">
+  <section
+    aria-labelledby="history-heading"
+    class="flex min-h-0 flex-col rounded-md border border-line bg-white"
+  >
+    <div class="flex min-h-[60px] shrink-0 items-center border-b border-line pl-5 sm:pl-6">
+      <h2 id="history-heading" class="flex-1 text-lg font-normal text-ink sm:text-xl">
+        Generation history
+      </h2>
+      <div
+        class="relative ml-4 flex w-[60px] shrink-0 self-stretch items-center justify-center border-l border-line text-accent sm:w-[76px]"
+      >
+        <button
+          type="button"
+          aria-label="About generation history"
+          aria-describedby="history-help"
+          class="peer flex size-9 items-center justify-center rounded"
+        >
+          <span
+            aria-hidden="true"
+            class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+          ></span>
+        </button>
+        <div
+          id="history-help"
+          role="tooltip"
+          class="invisible absolute right-2 top-[calc(50%+18px)] z-20 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+        >
+          Generation titles and times are saved automatically for your account.
+        </div>
+      </div>
+    </div>
+    @if (emptyHistory()) {
+      <div class="min-h-0 overflow-y-auto px-4 py-8 text-center sm:py-12">
+        <h3 class="text-base font-semibold text-ink">No generations yet</h3>
+        <p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-600">
+          Add a description or upload a document to generate your first set of requirements.
+        </p>
+        <a
+          routerLink="/create"
+          class="mt-4 inline-flex min-h-10 items-center justify-center rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
+        >
+          Create requirements
+        </a>
+      </div>
+    } @else {
+      <div
+        role="search"
+        aria-label="Generation history"
+        class="shrink-0 border-b border-line px-3 py-2 sm:px-6"
+      >
+        <label for="history-search" class="sr-only">Search titles</label>
+        <div class="relative min-w-0 w-full sm:max-w-sm">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-accent"
+          >
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path stroke-linecap="round" d="m16 16 4 4" />
+          </svg>
+          <input
+            #searchInput
+            id="history-search"
+            type="search"
+            maxlength="160"
+            placeholder="Search titles"
+            [value]="search()"
+            (input)="searchTitles(searchInput.value)"
+            class="w-full rounded-md border border-line bg-white py-2 pl-9 pr-10 text-sm text-ink [&::-webkit-search-cancel-button]:hidden"
+          />
+          @if (search()) {
+            <button
+              type="button"
+              aria-label="Clear search"
+              title="Clear search"
+              (click)="searchTitles(''); searchInput.focus()"
+              class="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded text-red-700 hover:bg-red-50"
+            >
+              <span
+                aria-hidden="true"
+                class="size-5 bg-current [mask-image:url('/circle-xmark-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+              ></span>
+            </button>
+          }
+        </div>
+      </div>
+      <div class="flex min-h-0 flex-col p-3 sm:p-5">
+        <div
+          role="region"
+          aria-label="Generation history table"
+          tabindex="0"
+          class="min-h-0 overflow-auto overscroll-contain"
+        >
+          <table class="w-full table-fixed text-left text-sm">
+            <caption class="sr-only">
+              Generation history
+            </caption>
+            <colgroup class="hidden sm:table-column-group">
+              <col />
+              <col class="w-[22%]" />
+              <col class="w-[26%]" />
+              <col class="w-24 lg:w-28" />
+            </colgroup>
+            <thead
+              class="max-sm:sr-only sm:sticky sm:top-0 sm:z-10 border-b border-line bg-white text-xs font-normal uppercase text-slate-500"
+            >
+              <tr>
+                <th scope="col" class="px-3 py-3 lg:px-6">Title</th>
+                <th scope="col" class="px-3 py-3 lg:px-5">Last updated</th>
+                <th scope="col" class="px-3 py-3 lg:px-5">Source</th>
+                <th scope="col" class="px-1 py-3 text-right lg:px-3">
+                  <span class="inline-block w-19 pl-2 text-left">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody class="block sm:table-row-group" [attr.aria-busy]="loading()">
+              @if (loading()) {
+                <tr>
+                  <td colspan="4" class="px-3 py-8 text-slate-500 lg:px-6" role="status">
+                    Loading generation history…
+                  </td>
+                </tr>
+              } @else if (error()) {
+                <tr>
+                  <td colspan="4" class="px-3 py-8 lg:px-6">
+                    <p role="alert" class="text-red-700">{{ error() }}</p>
+                    <button
+                      type="button"
+                      (click)="load()"
+                      class="mt-3 rounded text-link underline underline-offset-4"
+                    >
+                      Try again
+                    </button>
+                  </td>
+                </tr>
+              } @else {
+                @for (entry of entries(); track entry.id) {
+                  <tr
+                    class="grid grid-cols-[minmax(0,1fr)_auto] border-b border-line last:border-0 sm:table-row"
+                  >
+                    <td
+                      class="col-span-2 min-w-0 break-words px-3 pb-2 pt-4 font-medium text-ink sm:py-4 lg:px-6"
+                    >
+                      {{ entry.title }}
+                    </td>
+                    <td class="min-w-0 px-3 py-2 text-ink sm:py-4 lg:px-5">
+                      <span class="block text-xs text-slate-500 sm:hidden">Last updated</span>
+                      <time [attr.datetime]="entry.updatedAt">{{
+                        entry.updatedAt | date: 'MMM d, y, h:mm a'
+                      }}</time>
+                    </td>
+                    <td
+                      class="col-span-2 row-start-3 min-w-0 break-words px-3 pb-4 pt-2 text-slate-500 sm:py-4 lg:px-5"
+                    >
+                      <span class="block text-xs sm:hidden">Source</span>
+                      {{
+                        entry.sourceName === 'Description' ? 'Text description' : entry.sourceName
+                      }}
+                    </td>
+                    <td
+                      class="col-start-2 row-start-2 self-end px-1 py-2 text-right sm:py-4 lg:px-3"
+                    >
+                      <div class="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          [attr.aria-label]="'View ' + entry.title"
+                          aria-haspopup="dialog"
+                          title="View generation"
+                          (click)="openGeneration(entry, generationDialog)"
+                          class="flex size-9 shrink-0 items-center justify-center rounded text-link hover:bg-canvas"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            class="size-5"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"
+                            />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          [attr.aria-label]="'Export ' + entry.title"
+                          (click)="export(entry)"
+                          [disabled]="!entry.hasSummary || exportingId() === entry.id"
+                          [title]="
+                            entry.hasSummary
+                              ? exportingId() === entry.id
+                                ? 'Exporting�'
+                                : 'Export requirements to Azure DevOps CSV'
+                              : 'This saved generation does not include requirements to export'
+                          "
+                          class="flex size-9 shrink-0 items-center justify-center rounded text-link enabled:hover:bg-canvas disabled:cursor-default disabled:text-slate-400"
+                        >
+                          <span
+                            aria-hidden="true"
+                            class="size-5 bg-current [mask-image:url('/file-export-solid-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                          ></span>
+                        </button>
+                      </div>
+                      @if (exportError()?.id === entry.id) {
+                        <p role="alert" class="mt-1 text-left text-xs text-red-700">
+                          {{ exportError()?.message }}
+                        </p>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4" class="px-3 py-8 text-slate-500 lg:px-6" role="status">
+                      {{
+                        search().trim()
+                          ? 'No titles match your search.'
+                          : 'No generations to display.'
+                      }}
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (!loading() && !error() && (page() > 1 || hasMore())) {
+          <nav
+            aria-label="Generation history pages"
+            class="mt-3 flex shrink-0 flex-wrap items-center justify-end gap-4 text-sm"
+          >
+            <button
+              type="button"
+              (click)="load(page() - 1)"
+              [disabled]="page() === 1"
+              class="rounded px-2 py-1 text-link disabled:cursor-default disabled:text-slate-400"
+            >
+              Previous
+            </button>
+            <span class="text-ink">Page {{ page() }}</span>
+            <button
+              type="button"
+              (click)="load(page() + 1)"
+              [disabled]="!hasMore()"
+              class="rounded px-2 py-1 text-link disabled:cursor-default disabled:text-slate-400"
+            >
+              Next
+            </button>
+          </nav>
+        }
+      </div>
+    }
+  </section>
+</main>
+
+<dialog
+  #generationDialog
+  (close)="closeGeneration()"
+  aria-labelledby="generation-dialog-title"
+  class="fixed inset-0 m-auto h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-7xl grid-rows-[minmax(0,2fr)_minmax(0,3fr)_auto] overflow-hidden rounded-md border border-line bg-white p-0 text-ink shadow-xl open:grid backdrop:bg-frame/50 sm:h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-4rem)] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-[minmax(0,1fr)_auto]"
+>
+  <section
+    aria-labelledby="saved-requirements-heading"
+    class="order-last flex min-h-0 min-w-0 flex-col px-5 py-5 md:order-first sm:px-6"
+    [attr.aria-busy]="detailLoading()"
+  >
+    <h3 id="saved-requirements-heading" class="shrink-0 text-sm font-semibold text-ink">
+      Generated requirements
+    </h3>
+    @if (detailLoading()) {
+      <p role="status" class="mt-3 overflow-y-auto text-sm text-slate-500">
+        Loading saved requirements...
+      </p>
+    } @else if (detailError()) {
+      <div class="mt-3 min-h-0 overflow-y-auto">
+        <p role="alert" class="text-sm text-red-700">{{ detailError() }}</p>
+        <button
+          type="button"
+          (click)="loadSelectedGeneration()"
+          class="mt-3 rounded text-sm text-link underline underline-offset-4"
+        >
+          Try again
+        </button>
+      </div>
+    } @else if (savedSummary() !== null) {
+      <div
+        role="region"
+        aria-label="Saved requirement content"
+        tabindex="0"
+        class="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain break-words pr-2 text-sm leading-6 text-ink"
+      >
+        <app-requirements-content [rows]="requirementRows()" />
+      </div>
+    } @else {
+      <p class="mt-3 overflow-y-auto text-sm text-slate-500">
+        Requirements text was not saved for this older generation.
+      </p>
+    }
+  </section>
+  <aside
+    aria-label="Generation details"
+    class="order-first grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_2.25rem] gap-3 border-b border-line bg-canvas px-5 py-5 md:order-last md:border-b-0 md:border-l sm:px-6"
+  >
+    <div
+      role="region"
+      aria-label="Generation information"
+      tabindex="0"
+      class="min-h-0 min-w-0 overflow-y-auto overscroll-contain pr-1"
+    >
+      <h2 id="generation-dialog-title" class="break-words text-lg font-normal leading-8 sm:text-xl">
+        {{ selectedEntry()?.title }}
+      </h2>
+      @if (selectedEntry(); as entry) {
+        <p class="mt-2 text-sm text-slate-500">
+          Last updated:
+          <time [attr.datetime]="entry.updatedAt">{{
+            entry.updatedAt | date: 'MMM d, y, h:mm a'
+          }}</time>
+        </p>
+        <section aria-labelledby="generation-sources-heading" class="mt-5">
+          <h3 id="generation-sources-heading" class="text-sm font-semibold text-ink">Sources</h3>
+          <p class="mt-2 break-words text-sm text-slate-500">
+            {{ entry.sourceName === 'Description' ? 'Text description' : entry.sourceName }}
+          </p>
+        </section>
+      }
+    </div>
+    <button
+      type="button"
+      autofocus
+      aria-label="Close generation"
+      (click)="generationDialog.close()"
+      class="flex size-9 shrink-0 items-center justify-center self-start rounded text-2xl text-accent hover:bg-white"
+    >
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </aside>
+  <footer
+    class="order-last flex items-center justify-end gap-3 border-t border-line bg-canvas px-5 py-3 sm:px-6 md:col-span-2"
+  >
+    <button
+      type="button"
+      (click)="generationDialog.close()"
+      class="min-h-10 rounded border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-white/70"
+    >
+      Cancel
+    </button>
+  </footer>
+</dialog>
+
+@if (editing() && selectedEntry(); as entry) {
+  <app-requirement-editor
+    [startInEditMode]="false"
+    [cancelToView]="true"
+    canRename
+    [summary]="savedSummary() ?? ''"
+    [generationId]="entry.id"
+    [sourceName]="entry.sourceName"
+    [title]="entry.title"
+    [updatedAt]="entry.updatedAt"
+    (saved)="editorSaved($event)"
+    (titleSaved)="titleSaved($event)"
+    (closed)="editing.set(false)"
+  />
+}
+@if (editStatus()) {
+  <p role="status" class="sr-only">{{ editStatus() }}</p>
+}

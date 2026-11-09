@@ -1,201 +1,153 @@
-<div id="top" class="min-h-screen bg-canvas">
-  <header class="bg-frame text-white">
-    <div class="relative flex h-[60px] items-center justify-between gap-4 px-5">
-      <div class="flex items-center">
-        <button
-          type="button"
-          class="flex size-5 shrink-0 items-center justify-center text-white"
-          aria-label="Open navigation"
-          [attr.aria-controls]="menuOpen() ? 'main-navigation' : null"
-          [attr.aria-expanded]="menuOpen()"
-          (click)="openMenu()"
-        >
-          <svg
-            aria-hidden="true"
-            class="size-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2.4"
-          >
-            <path stroke-linecap="round" d="M3 6h18M3 12h18M3 18h18" />
-          </svg>
-        </button>
-      </div>
+<section class="shrink-0 border-b border-line bg-white" aria-labelledby="page-heading">
+  <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-4">
+    <h1 id="page-heading" class="text-xl font-normal text-ink sm:text-2xl">Create Requirements</h1>
+  </div>
+</section>
 
-      <div class="absolute left-1/2 -translate-x-1/2">
-        <app-urban-science-brand />
-      </div>
-
-      @if (currentUser(); as user) {
-        <div class="flex items-center gap-3 text-sm">
-          <span>{{ user.username }}</span>
-          <button type="button" class="text-link-soft" (click)="logout()">Log out</button>
-        </div>
-      } @else {
-        <a
-          routerLink="/login"
-          aria-label="Log in"
-          class="flex size-6 shrink-0 items-center justify-center text-white"
-        >
-          <svg aria-hidden="true" class="size-5" fill="currentColor" viewBox="0 0 24 24">
-            <path
-              d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.4 0-8 2.7-8 6v1h16v-1c0-3.3-3.6-6-8-6Z"
-            />
-          </svg>
-        </a>
-      }
-    </div>
-  </header>
-
-  @if (menuOpen()) {
-    <button
-      type="button"
-      class="fixed inset-0 z-40 bg-black/40"
-      aria-label="Close navigation"
-      (click)="closeMenu()"
-    ></button>
-    <aside
-      id="main-navigation"
-      aria-label="Main navigation"
-      class="fixed inset-y-0 left-0 z-50 flex w-[300px] max-w-[calc(100vw-20px)] flex-col overflow-y-auto bg-frame text-white shadow-xl"
-      (keydown.escape)="closeMenu()"
+<main class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4">
+  <div
+    class="grid min-h-0 flex-1 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] gap-3 md:grid-cols-2 md:grid-rows-1 md:gap-4 xl:gap-6"
+  >
+    <section
+      id="source"
+      aria-labelledby="source-heading"
+      class="flex min-h-0 min-w-0 flex-col rounded-md border border-line bg-white"
     >
-      <div class="flex min-h-[60px] items-center gap-[30px] px-5">
-        <button
-          type="button"
-          class="flex size-5 shrink-0 items-center justify-center"
-          aria-label="Close navigation"
-          (click)="closeMenu()"
-        >
-          <svg
-            aria-hidden="true"
-            class="size-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2"
+      <div class="shrink-0 border-b border-line px-4 py-3">
+        <div class="flex items-center gap-3">
+          <div class="min-w-0 flex-1">
+            <h2 id="source-heading" class="text-sm font-semibold text-ink md:text-lg">
+              Your source
+            </h2>
+          </div>
+          <div
+            class="relative -my-3 -mr-4 flex w-[56px] shrink-0 items-center justify-center self-stretch border-l border-line text-accent sm:w-[76px]"
           >
-            <path stroke-linecap="round" d="M5 5 19 19M19 5 5 19" />
-          </svg>
-        </button>
-        <span class="text-sm font-semibold tracking-tight">AI Requirements Generator</span>
-      </div>
-
-      <nav aria-label="Page sections" class="px-5 pt-4">
-        <p class="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/70">
-          On this page
-        </p>
-        <a
-          href="#top"
-          class="block rounded px-2 py-3 text-sm font-medium text-link-soft hover:bg-white/10"
-          (click)="closeMenu()"
-          >Dashboard</a
-        >
-        <a
-          href="#source"
-          class="block rounded px-2 py-3 text-sm font-medium text-link-soft hover:bg-white/10"
-          (click)="closeMenu()"
-          >Your source</a
-        >
-        <a
-          href="#results"
-          class="block rounded px-2 py-3 text-sm font-medium text-link-soft hover:bg-white/10"
-          (click)="closeMenu()"
-          >Generated requirements</a
-        >
-      </nav>
-
-      <div class="mt-auto">
-        <div class="border-t border-white/20 px-4 py-5 text-center">
-          <div class="flex justify-center"><app-urban-science-brand /></div>
-          <button
-            type="button"
-            disabled
-            title="More applications will be available later"
-            class="mt-2 text-sm font-medium text-link-soft"
-          >
-            Explore Other Applications
-          </button>
-        </div>
-        <div class="border-t border-white/20 px-4 py-5 text-center text-xs leading-5 text-white/70">
-          © 2026 Urban Science<br />All Rights Reserved
-        </div>
-      </div>
-    </aside>
-  }
-
-  <main class="mx-auto max-w-[1440px] px-5 pb-12 pt-8 sm:px-8 sm:pt-10">
-    <div class="mb-7 max-w-3xl">
-      <p class="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-link">Dashboard</p>
-      <h1 class="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-        AI Requirements Generator
-      </h1>
-      <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-        Describe your project or choose a document. Select Generate requirements to create your
-        draft.
-      </p>
-    </div>
-
-    <div class="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-      <!-- Start of UPLOAD -->
-      <section
-        id="source"
-        aria-labelledby="source-heading"
-        class="flex min-h-[540px] flex-col rounded-lg border border-line bg-white shadow-sm"
-      >
-        <div class="border-b border-line px-6 py-5">
-          <div class="flex items-center gap-3">
-            <div>
-              <h2 id="source-heading" class="text-lg font-semibold text-ink">Your source</h2>
-            </div>
-            <div
-              class="relative -my-5 -mr-6 ml-auto flex w-[76px] shrink-0 items-center justify-center self-stretch border-l border-line text-accent"
+            <button
+              type="button"
+              aria-label="Help for your source"
+              aria-describedby="source-help"
+              class="peer flex size-9 items-center justify-center rounded"
             >
-              <button
-                type="button"
-                aria-label="Help for your source"
-                aria-describedby="source-help"
-                class="peer flex size-9 items-center justify-center rounded"
-              >
-                <span
-                  aria-hidden="true"
-                  class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
-                ></span>
-              </button>
-              <div
-                id="source-help"
-                role="tooltip"
-                class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
-              >
-                Type your project details or upload a file.
-              </div>
+              <span
+                aria-hidden="true"
+                class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+              ></span>
+            </button>
+            <div
+              id="source-help"
+              role="tooltip"
+              class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+            >
+              Type or paste a project description, meeting notes, or a meeting transcript, or upload
+              a file.
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="flex flex-1 flex-col gap-5 p-6">
-          <!-- In app text input -->
-          <div>
-            <label for="source-text" class="mb-2 block text-sm font-semibold text-ink"
-              >Project description</label
+      <div class="flex min-h-0 flex-1 flex-col gap-3 p-3 md:p-4 xl:p-6">
+        <div
+          role="region"
+          aria-label="Source input"
+          tabindex="0"
+          class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-1"
+        >
+          <div class="flex shrink-0 flex-col md:min-h-36 md:flex-1">
+            <label for="source-text" class="mb-1 block text-sm font-semibold text-ink"
+              >Source text</label
             >
             <textarea
               id="source-text"
-              maxlength="20000"
               aria-describedby="source-hint source-count"
-              class="min-h-48 w-full resize-y rounded-md border border-line bg-white px-4 py-3 text-sm leading-6 text-ink placeholder:text-slate-400 focus:border-link focus:outline-none"
-              placeholder="Describe the software you want to build, its users, and what it should do..."
+              class="min-h-16 h-16 w-full resize-none md:h-auto md:flex-1 rounded-md border border-line bg-white px-4 py-3 text-sm leading-6 text-ink placeholder:text-slate-400 focus:border-link focus:outline-none"
+              placeholder="Type or paste a project description, meeting notes, or a meeting transcript..."
               [value]="sourceText()"
               (input)="sourceText.set($any($event.target).value)"
             ></textarea>
-            <div class="mt-2 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
-              <p id="source-hint">Enter or paste your project details here.</p>
+            <div class="mt-1 flex flex-wrap justify-between gap-1 text-xs text-slate-500">
+              <p id="source-hint" class="sr-only xl:not-sr-only">
+                Enter a project description, meeting notes, or a meeting transcript here.
+              </p>
               <p id="source-count" class="ml-auto tabular-nums">
-                {{ sourceText().length.toLocaleString('en-US') }} / 20,000 characters
+                {{ sourceWordCount().toLocaleString('en-US') }} /
+                {{ sourceWordLimit.toLocaleString('en-US') }} words
               </p>
             </div>
           </div>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1">
+              <label for="generation-provider" class="text-sm font-semibold text-ink">
+                AI provider
+              </label>
+              <select
+                id="generation-provider"
+                class="w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink focus:border-link focus:outline-none"
+                [value]="provider()"
+                [disabled]="isGenerating() || editing()"
+                (change)="onProviderChanged($event)"
+              >
+                <option value="openrouter">OpenRouter (default)</option>
+                <option value="local">Local model</option>
+              </select>
+            </div>
+            @if (provider() === 'local') {
+              <div class="flex flex-col gap-1">
+                <label for="ollama-endpoint" class="text-sm font-semibold text-ink">
+                  Local model endpoint
+                </label>
+                <input
+                  id="ollama-endpoint"
+                  type="url"
+                  autocomplete="url"
+                  class="w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink focus:border-link focus:outline-none"
+                  [value]="ollamaEndpoint()"
+                  [disabled]="isGenerating() || editing()"
+                  aria-describedby="local-endpoint-hint"
+                  (input)="onOllamaEndpointInput($event)"
+                  (change)="onOllamaEndpointChanged($event)"
+                />
+                <p id="local-endpoint-hint" class="text-xs text-slate-500">
+                  Ollama API base URL. Models are scanned automatically after editing.
+                </p>
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <label for="ollama-model" class="text-sm font-semibold text-ink">
+                  Available models
+                </label>
+                <div class="flex gap-2">
+                  <select
+                    id="ollama-model"
+                    class="min-w-0 flex-1 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink focus:border-link focus:outline-none"
+                    [value]="selectedOllamaModel()"
+                    [disabled]="
+                      loadingOllamaModels() ||
+                      ollamaModels().length === 0 ||
+                      isGenerating() ||
+                      editing()
+                    "
+                    (change)="onOllamaModelChanged($event)"
+                  >
+                    @for (model of ollamaModels(); track model) {
+                      <option [value]="model">{{ model }}</option>
+                    }
+                  </select>
+                  <button
+                    type="button"
+                    class="shrink-0 rounded-md border border-line px-3 py-2 text-sm font-semibold text-link hover:bg-slate-50 disabled:opacity-70"
+                    [disabled]="loadingOllamaModels() || isGenerating() || editing()"
+                    (click)="refreshOllamaModels()"
+                  >
+                    {{ loadingOllamaModels() ? 'Checking...' : 'Refresh' }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+          @if (provider() === 'local' && ollamaModelError()) {
+            <p role="alert" class="text-sm text-red-600">{{ ollamaModelError() }}</p>
+          }
 
           <div
             class="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400"
@@ -205,16 +157,219 @@
             <span class="h-px flex-1 bg-line"></span>
           </div>
 
-          <!-- File Upload -->
-          <app-file-upload (filesChanged)="onFilesChanged($event)" />
+          <app-file-upload class="shrink-0" (filesChanged)="onFilesChanged($event)" />
+        </div>
 
-          <!-- Generate Button -->
-          <div class="mt-auto border-t border-line pt-5">
+        <div class="flex shrink-0 flex-col items-end border-t border-line pt-3">
+          <button
+            type="button"
+            [disabled]="
+              isGenerating() ||
+              editing() ||
+              (provider() === 'local' && (loadingOllamaModels() || !selectedOllamaModel()))
+            "
+            (click)="generateRequirements()"
+            class="flex items-center justify-center gap-2 rounded-md bg-link px-4 py-2 text-sm font-semibold text-white disabled:opacity-70 disabled:cursor-not-allowed sm:w-auto"
+          >
+            <svg
+              aria-hidden="true"
+              class="size-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3ZM19 16l.7 1.3L21 18l-1.3.7L19 20l-.7-1.3L17 18l1.3-.7L19 16Z"
+              />
+            </svg>
+            {{ isGenerating() ? 'Generating...' : 'Generate requirements' }}
+          </button>
+          @if (generationError()) {
+            <p role="alert" class="mt-2 self-stretch text-sm text-red-600">
+              {{ generationError() }}
+            </p>
+          }
+        </div>
+      </div>
+    </section>
+    <section
+      id="results"
+      aria-labelledby="results-heading"
+      class="flex min-h-0 min-w-0 flex-col rounded-md border border-line bg-white"
+    >
+      <div class="shrink-0 border-b border-line px-4 py-3">
+        <div class="flex items-center gap-3">
+          <div class="min-w-0 flex-1">
+            <h2 id="results-heading" class="text-sm font-semibold text-ink md:text-lg">
+              Generated requirements
+            </h2>
+          </div>
+          <div
+            class="relative -my-3 -mr-4 flex w-[56px] shrink-0 items-center justify-center self-stretch border-l border-line text-accent sm:w-[76px]"
+          >
             <button
               type="button"
-              [disabled]="isGenerating()"
-              (click)="generateRequirements()"
-              class="flex w-full items-center justify-center gap-2 rounded-md bg-link px-5 py-3 text-sm font-semibold text-white disabled:opacity-70 disabled:cursor-not-allowed sm:w-auto"
+              aria-label="Help for generated requirements"
+              aria-describedby="results-help"
+              class="peer flex size-9 items-center justify-center rounded"
+            >
+              <span
+                aria-hidden="true"
+                class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+              ></span>
+            </button>
+            <div
+              id="results-help"
+              role="tooltip"
+              class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
+            >
+              Your generated requirements appear here.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="flex min-h-0 flex-1 flex-col p-3 md:p-4 xl:p-6"
+        aria-live="polite"
+        [attr.aria-busy]="isGenerating()"
+      >
+        @if (isGenerating()) {
+          <div
+            role="status"
+            class="flex min-h-0 flex-1 items-center justify-center gap-3 text-sm text-slate-500"
+          >
+            <span
+              aria-hidden="true"
+              class="size-4 animate-spin rounded-full border-2 border-slate-200 border-t-link motion-reduce:animate-none"
+            ></span>
+            Generating your requirements...
+          </div>
+        } @else if (generatedSummary()) {
+          <div class="relative min-h-0 flex-1">
+            <div
+              role="region"
+              aria-label="Generated requirement content"
+              tabindex="0"
+              class="absolute inset-0 space-y-2 overflow-y-auto overscroll-contain pr-2 text-left text-sm leading-6 text-ink"
+            >
+              @if (similarMatches().length) {
+                <section
+                  aria-labelledby="similarity-heading"
+                  class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm"
+                >
+                  <h3 id="similarity-heading" role="alert" class="font-semibold text-ink">
+                    This looks similar to
+                    {{
+                      similarMatches().length === 1
+                        ? 'a saved generation'
+                        : similarMatches().length + ' saved generations'
+                    }}
+                  </h3>
+                  <p class="mt-1 text-slate-600">
+                    It hasn't been saved yet. Open a match to compare, or keep this one as a
+                    separate generation.
+                  </p>
+                  <ul class="mt-3 divide-y divide-amber-200">
+                    @for (match of similarMatches(); track match.id) {
+                      <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <span class="min-w-0 break-words">
+                          <span class="font-medium text-ink">{{ match.title }}</span>
+                          <span class="block text-xs text-slate-500">
+                            {{ match.score | percent }} similar · updated
+                            {{ match.updatedAt | date: 'MMM d, y' }}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          (click)="viewMatch(match.id)"
+                          class="rounded border border-link bg-white px-3 py-1 text-xs font-semibold text-link"
+                        >
+                          View Existing Generation
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                  @if (matchError()) {
+                    <p role="alert" class="mt-2 text-red-700">{{ matchError() }}</p>
+                  }
+                  <div class="mt-3 flex justify-end">
+                    <button
+                      type="button"
+                      [disabled]="keepingNew()"
+                      (click)="keepNewGeneration()"
+                      class="rounded-md bg-link px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {{
+                        keepingNew()
+                          ? 'Saving...'
+                          : saveError()
+                            ? 'Retry Save'
+                            : 'Keep New Generation'
+                      }}
+                    </button>
+                  </div>
+                </section>
+              }
+              @if (similarityNotice()) {
+                <p role="status" class="mb-4 text-sm text-slate-500">{{ similarityNotice() }}</p>
+              }
+              @if (saveError()) {
+                <p role="alert" class="mb-4 text-sm text-red-700">{{ saveError() }}</p>
+              }
+              @if (!saveError() && editorEntryId()) {
+                <p class="mb-3 break-words border-b border-line pb-2 font-semibold">
+                  {{ generationTitle() }}
+                </p>
+              }
+              <app-requirements-content
+                [rows]="requirementRows()"
+                emptyMessage="No requirements remain. Select Edit requirements to add an item."
+              />
+            </div>
+          </div>
+        } @else {
+          <div
+            class="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto text-center"
+          >
+            <div
+              aria-hidden="true"
+              class="mb-2 hidden size-10 md:flex items-center justify-center rounded-full bg-slate-100 text-slate-400"
+            >
+              <svg
+                class="size-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M8 13h8M8 17h5"
+                />
+              </svg>
+            </div>
+            <h3 class="text-base font-semibold text-ink">No requirements yet</h3>
+            <p class="mt-1 max-w-sm text-xs leading-5 md:text-sm text-slate-500">
+              Enter a project description or import a document, then select Generate requirements.
+            </p>
+          </div>
+        }
+
+        @if (editStatus()) {
+          <p role="status" class="my-3 text-sm text-slate-500">{{ editStatus() }}</p>
+        }
+        @if (generatedSummary() && !isGenerating() && !editing()) {
+          <div class="mt-5 flex shrink-0 flex-wrap justify-end gap-2 border-t border-line pt-3">
+            <button
+              type="button"
+              (click)="exportCsv()"
+              class="flex items-center justify-center gap-2 rounded-md bg-link px-4 py-2 text-sm font-semibold text-white sm:w-auto"
             >
               <svg
                 aria-hidden="true"
@@ -227,129 +382,84 @@
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
-                  d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3ZM19 16l.7 1.3L21 18l-1.3.7L19 20l-.7-1.3L17 18l1.3-.7L19 16Z"
+                  d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
                 />
               </svg>
-              {{ isGenerating() ? 'Generating...' : 'Generate requirements' }}
+              Export
             </button>
-            <p class="mt-2 text-xs text-slate-500">
-              @if (generationError()) {
-                <p role="alert" class="mt-2 text-sm text-red-600">
-                  {{ generationError() }}
-                </p>
-              }
-            </p>
+            <button
+              type="button"
+              (click)="startEditing()"
+              class="rounded-md border border-link px-4 py-2 text-sm font-semibold text-link sm:w-auto"
+            >
+              Edit requirements
+            </button>
           </div>
-        </div>
-      </section>
-      <!-- End of UPLOAD -->
+        }
+      </div>
+    </section>
+  </div>
+</main>
 
-      <!-- Start of RESULTS -->
-      <section
-        id="results"
-        aria-labelledby="results-heading"
-        class="flex min-h-[540px] flex-col rounded-lg border border-line bg-white shadow-sm"
+@if (editing()) {
+  <app-requirement-editor
+    [startInEditMode]="true"
+    [canRename]="!saveError()"
+    renameInViewMode
+    [summary]="generatedSummary()"
+    [generationId]="editorEntryId()"
+    [sourceName]="generationSourceName()"
+    [title]="generationTitle()"
+    [updatedAt]="generationUpdatedAt()"
+    (saved)="editorSaved($event)"
+    (titleSaved)="titleSaved($event)"
+    (closed)="editing.set(false)"
+  />
+}
+
+<dialog
+  #matchDialog
+  (close)="viewedMatch.set(null)"
+  aria-labelledby="match-dialog-title"
+  class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl overflow-hidden rounded-md border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-frame/50"
+>
+  @if (viewedMatch(); as match) {
+    <div class="flex max-h-[calc(100dvh-2rem)] flex-col">
+      <div
+        class="grid shrink-0 grid-cols-[minmax(0,1fr)_2.25rem] gap-3 border-b border-line bg-canvas px-5 py-5 sm:px-6"
       >
-        <div class="border-b border-line px-6 py-5">
-          <div class="flex items-center gap-3">
-            <div>
-              <h2 id="results-heading" class="text-lg font-semibold text-ink">
-                Generated requirements
-              </h2>
-            </div>
-            <div
-              class="relative -my-5 -mr-6 ml-auto flex w-[76px] shrink-0 items-center justify-center self-stretch border-l border-line text-accent"
-            >
-              <button
-                type="button"
-                aria-label="Help for generated requirements"
-                aria-describedby="results-help"
-                class="peer flex size-9 items-center justify-center rounded"
-              >
-                <span
-                  aria-hidden="true"
-                  class="size-5 bg-current [mask-image:url('/circle-question-regular-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
-                ></span>
-              </button>
-              <div
-                id="results-help"
-                role="tooltip"
-                class="invisible absolute right-2 top-[calc(50%+18px)] z-10 mt-2 w-56 rounded bg-frame px-3 py-2 text-xs leading-5 text-white after:absolute after:right-[26px] after:bottom-full after:border-4 after:border-transparent after:border-b-frame after:content-[''] peer-hover:visible peer-focus-visible:visible"
-              >
-                Your generated requirements appear here.
-              </div>
-            </div>
-          </div>
+        <div class="min-w-0">
+          <h2 id="match-dialog-title" class="break-words text-lg font-normal sm:text-xl">
+            {{ match.title }}
+          </h2>
+          <p class="mt-2 break-words text-sm text-slate-500">
+            Saved generation · updated {{ match.updatedAt | date: 'MMM d, y, h:mm a' }}
+          </p>
         </div>
-
-        <div class="flex-1 p-5 sm:p-6" aria-live="polite" [attr.aria-busy]="isGenerating()">
-          @if (isGenerating()) {
-            <div
-              role="status"
-              class="flex min-h-64 items-center justify-center gap-3 text-sm text-slate-500"
-            >
-              <span
-                aria-hidden="true"
-                class="size-4 animate-spin rounded-full border-2 border-slate-200 border-t-link motion-reduce:animate-none"
-              ></span>
-              Generating your requirements...
-            </div>
-          } @else if (generatedSummary()) {
-            <div class="space-y-2 text-left text-sm leading-6 text-ink">
-              @for (row of requirementRows(); track $index) {
-                @if (row.type === 'feature') {
-                  <div class="break-words pt-4 first:pt-0">
-                    <h3 class="text-sm font-semibold">{{ row.label }}: {{ row.title }}</h3>
-                    @if (row.description) {
-                      <p>{{ row.description }}</p>
-                    }
-                  </div>
-                } @else if (row.type === 'text') {
-                  <p class="whitespace-pre-wrap break-words">{{ row.description }}</p>
-                } @else {
-                  <p
-                    class="break-words"
-                    [class.ml-4]="row.type === 'backlog item'"
-                    [class.ml-8]="row.type === 'task'"
-                  >
-                    <span aria-hidden="true">• </span
-                    ><strong class="font-semibold">{{ row.label }}: {{ row.title }}</strong>
-                    @if (row.description) {
-                      - {{ row.description }}
-                    }
-                  </p>
-                }
-              }
-            </div>
-          } @else {
-            <div class="flex min-h-64 flex-col items-center justify-center text-center">
-              <div
-                aria-hidden="true"
-                class="mb-4 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-              >
-                <svg
-                  class="size-6"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M8 13h8M8 17h5"
-                  />
-                </svg>
-              </div>
-              <h3 class="text-base font-semibold text-ink">No requirements yet</h3>
-              <p class="mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                Enter a project description or import a document, then select Generate requirements.
-              </p>
-            </div>
-          }
-        </div>
-      </section>
-      <!-- End of RESULTS -->
+        <button
+          type="button"
+          aria-label="Close"
+          (click)="closeMatch()"
+          class="flex size-9 shrink-0 items-center justify-center self-start rounded text-2xl text-accent hover:bg-white"
+        >
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="min-h-0 overflow-y-auto px-5 py-5 sm:px-6">
+        <app-requirements-content
+          [rows]="viewedMatchRows()"
+          emptyMessage="This saved generation has no requirements."
+        />
+      </div>
+      <footer class="flex shrink-0 justify-end border-t border-line bg-canvas px-5 py-3 sm:px-6">
+        <button
+          type="button"
+          (click)="closeMatch()"
+          class="min-h-10 rounded border border-line bg-white px-4 py-2 text-sm font-semibold text-ink"
+        >
+          Back to new generation
+        </button>
+      </footer>
     </div>
-  </main>
-</div>
+  }
+</dialog>

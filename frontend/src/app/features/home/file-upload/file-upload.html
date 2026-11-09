@@ -1,7 +1,6 @@
 <div class="flex flex-col gap-4">
-    <!-- Drag and Drop Zone within dashed lines -->
   <div
-    class="flex flex-col items-center rounded-md border border-dashed px-5 py-6 text-center transition-colors"
+    class="flex items-center gap-3 rounded-md border border-dashed px-4 py-3 transition-colors"
     [class.border-link]="isDragging()"
     [class.bg-blue-50]="isDragging()"
     [class.border-slate-300]="!isDragging()"
@@ -13,15 +12,14 @@
     <input
       #fileInput
       type="file"
-      accept=".txt,.pdf"
-      multiple
+      accept=".txt,.pdf,.docx"
       class="sr-only"
-      aria-label="Choose TXT or PDF files"
+      aria-label="Choose a TXT, PDF, or DOCX file"
       (change)="onFileInput($event)"
     />
     <svg
       aria-hidden="true"
-      class="mb-3 size-8 text-accent"
+      class="size-6 shrink-0 text-accent"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -33,14 +31,16 @@
         d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
       />
     </svg>
-    <p class="text-sm font-medium text-ink">Drop TXT or PDF files here</p>
-    <p class="mt-1 text-xs text-slate-500">Up to 10 MB per file</p>
+    <div class="min-w-0 flex-1">
+      <p class="text-sm font-medium text-ink">Drop a TXT, PDF, or DOCX file here</p>
+      <p class="text-xs text-slate-500">One document, up to 10 MB</p>
+    </div>
     <button
       type="button"
-      class="mt-4 rounded-md border border-link bg-white px-4 py-2 text-sm font-semibold text-link hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-link"
+      class="shrink-0 rounded-md border border-link bg-white px-3 py-2 text-sm font-semibold text-link hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-link"
       (click)="fileInput.click()"
     >
-      Browse files
+      Browse file
     </button>
   </div>
 
@@ -55,7 +55,7 @@
   @if (files().length > 0) {
     <div class="min-w-0">
       <div class="mb-2 flex items-center justify-between gap-3">
-        <h3 class="text-sm font-semibold text-ink">Selected files ({{ files().length }})</h3>
+        <h3 class="text-sm font-semibold text-ink">Selected file</h3>
         <span class="text-xs text-slate-500">Ready for upload</span>
       </div>
       <ul class="divide-y divide-line rounded-md border border-line">
