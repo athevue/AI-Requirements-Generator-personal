@@ -70,7 +70,8 @@
                 Enter a project description, meeting notes, or a meeting transcript here.
               </p>
               <p id="source-count" class="ml-auto tabular-nums">
-                {{ sourceWordCount().toLocaleString('en-US') }} / 5,000 words
+                {{ sourceWordCount().toLocaleString('en-US') }} /
+                {{ sourceWordLimit.toLocaleString('en-US') }} words
               </p>
             </div>
           </div>
@@ -320,6 +321,11 @@
               @if (saveError()) {
                 <p role="alert" class="mb-4 text-sm text-red-700">{{ saveError() }}</p>
               }
+              @if (!saveError() && editorEntryId()) {
+                <p class="mb-3 break-words border-b border-line pb-2 font-semibold">
+                  {{ generationTitle() }}
+                </p>
+              }
               <app-requirements-content
                 [rows]="requirementRows()"
                 emptyMessage="No requirements remain. Select Edit requirements to add an item."
@@ -398,12 +404,15 @@
 @if (editing()) {
   <app-requirement-editor
     [startInEditMode]="true"
+    [canRename]="!saveError()"
+    renameInViewMode
     [summary]="generatedSummary()"
     [generationId]="editorEntryId()"
     [sourceName]="generationSourceName()"
     [title]="generationTitle()"
     [updatedAt]="generationUpdatedAt()"
     (saved)="editorSaved($event)"
+    (titleSaved)="titleSaved($event)"
     (closed)="editing.set(false)"
   />
 }

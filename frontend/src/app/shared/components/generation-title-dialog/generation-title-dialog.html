@@ -1,0 +1,56 @@
+<button
+  type="button"
+  aria-label="Edit title"
+  aria-haspopup="dialog"
+  title="Edit title"
+  (click)="open()"
+  class="flex size-8 items-center justify-center rounded text-sky-700 hover:bg-link/10"
+>
+  <span
+    aria-hidden="true"
+    class="size-4 bg-current [mask-image:url('/pen-to-square-solid-full.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+  ></span>
+</button>
+<dialog
+  #dialog
+  aria-label="Rename generation"
+  (cancel)="cancel($event)"
+  class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-md border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-frame/50"
+>
+  <form (submit)="save($event, titleInput.value)">
+    <h2 class="border-b border-line px-5 py-4 text-lg">Rename generation</h2>
+    <div class="px-5 py-4">
+      <label class="block text-sm font-semibold">
+        Title
+        <input
+          #titleInput
+          type="text"
+          autofocus
+          maxlength="160"
+          [readOnly]="saving()"
+          class="mt-2 w-full rounded-md border border-line px-3 py-2 text-sm font-normal"
+        />
+      </label>
+      @if (error()) {
+        <p role="alert" class="mt-2 text-sm text-red-700">{{ error() }}</p>
+      }
+    </div>
+    <footer class="flex justify-end gap-2 border-t border-line bg-canvas px-5 py-3">
+      <button
+        type="button"
+        [disabled]="saving()"
+        (click)="cancel($event)"
+        class="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        [disabled]="saving()"
+        class="rounded-md bg-frame px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+      >
+        {{ saving() ? 'Saving…' : 'Save title' }}
+      </button>
+    </footer>
+  </form>
+</dialog>

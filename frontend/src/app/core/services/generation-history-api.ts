@@ -15,6 +15,8 @@ export interface HistoryDetail extends Omit<HistoryEntry, 'hasSummary'> {
   summary: string | null;
 }
 
+export type HistoryTitleUpdate = Pick<HistoryEntry, 'id' | 'title' | 'updatedAt'>;
+
 export interface HistoryPage {
   items: HistoryEntry[];
   page: number;
@@ -47,9 +49,17 @@ export class GenerationHistoryApi {
     });
   }
 
-  list(page: number) {
+  rename(id: string, title: string) {
+    return this.http.patch<HistoryTitleUpdate>(
+      `${API_URL}/generation-history/${encodeURIComponent(id)}/title`,
+      { title },
+      { withCredentials: true, timeout: 15000 },
+    );
+  }
+
+  list(page: number, search = '') {
     return this.http.get<HistoryPage>(`${API_URL}/generation-history`, {
-      params: { page },
+      params: search ? { page, search } : { page },
       withCredentials: true,
       timeout: 15000,
     });

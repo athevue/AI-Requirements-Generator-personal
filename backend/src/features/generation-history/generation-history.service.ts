@@ -130,10 +130,28 @@ export class GenerationHistoryService {
     return entry;
   }
 
-  async list(userId: string, page: number) {
+  async rename(userId: string, id: string, title: string) {
+    let entry;
+    try {
+      entry = await this.repository.rename(userId, id, title);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Unable to save the title. Please try again.',
+      );
+    }
+    if (!entry) throw new NotFoundException('Generation not found');
+    return entry;
+  }
+
+  async list(userId: string, page: number, search = '') {
     const pageSize = 25;
     try {
-      const entries = await this.repository.list(userId, page, pageSize);
+      const entries = await this.repository.list(
+        userId,
+        page,
+        pageSize,
+        search,
+      );
       return {
         items: entries.slice(0, pageSize),
         page,

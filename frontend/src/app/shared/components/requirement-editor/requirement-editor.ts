@@ -1,6 +1,7 @@
 import {
   AfterViewInit,
   afterRenderEffect,
+  booleanAttribute,
   Component,
   computed,
   DestroyRef,
@@ -18,7 +19,11 @@ import { METRIC_COLUMNS } from '../../../features/requirements-export/requiremen
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { GenerationHistoryApi, HistoryDetail } from '../../../core/services/generation-history-api';
+import {
+  GenerationHistoryApi,
+  HistoryDetail,
+  type HistoryTitleUpdate,
+} from '../../../core/services/generation-history-api';
 import {
   DropPosition,
   REQUIREMENT_TYPES,
@@ -29,20 +34,30 @@ import {
   downloadRequirementsCsv,
 } from '../../../features/requirements-export/requirements-export';
 import { RequirementsContent } from '../requirements-content/requirements-content';
+import { GenerationTitleDialog } from '../generation-title-dialog/generation-title-dialog';
 
 @Component({
   selector: 'app-requirement-editor',
-  imports: [FormsModule, DatePipe, RequirementsContent],
+  imports: [FormsModule, DatePipe, GenerationTitleDialog, RequirementsContent],
   providers: [RequirementEditorController],
   templateUrl: './requirement-editor.html',
   styles: `
     @keyframes moved-requirement {
-      from { background-color: #dbeafe; }
-      to { background-color: white; }
+      from {
+        background-color: #dbeafe;
+      }
+      to {
+        background-color: white;
+      }
     }
-    .requirement-moved { animation: moved-requirement 2.5s ease-out; }
+    .requirement-moved {
+      animation: moved-requirement 2.5s ease-out;
+    }
     @media (prefers-reduced-motion: reduce) {
-      .requirement-moved { animation: none; background-color: #dbeafe; }
+      .requirement-moved {
+        animation: none;
+        background-color: #dbeafe;
+      }
     }
   `,
 })
@@ -54,9 +69,12 @@ export class RequirementEditor implements OnInit, AfterViewInit {
   readonly updatedAt = input<string | null>(null);
   readonly startInEditMode = input(false);
   readonly cancelToView = input(false);
+  readonly canRename = input(false, { transform: booleanAttribute });
+  readonly renameInViewMode = input(false, { transform: booleanAttribute });
   private persistedSummary = '';
   protected readonly editMode = signal(false);
   readonly saved = output<HistoryDetail>();
+  readonly titleSaved = output<HistoryTitleUpdate>();
   readonly closed = output<void>();
   readonly controller = inject(RequirementEditorController);
   protected readonly previewRows = computed(() => this.controller.items().map((item) => item.row));
