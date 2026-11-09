@@ -1,14 +1,16 @@
 import { RequirementsContent } from '../../shared/components/requirements-content/requirements-content';
 import { RequirementEditor } from '../../shared/components/requirement-editor/requirement-editor';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { Subscription } from 'rxjs';
+import { catchError, EMPTY, of, Subject, switchMap, timer, type Subscription } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   GenerationHistoryApi,
   HistoryEntry,
   HistoryDetail,
+  type HistoryTitleUpdate,
 } from '../../core/services/generation-history-api';
 import {
   buildRequirementsCsv,
@@ -18,18 +20,29 @@ import {
 
 @Component({
   host: { class: 'flex min-h-0 min-w-0 flex-1 flex-col' },
-  imports: [DatePipe, RequirementsContent, RequirementEditor],
+  imports: [DatePipe, RouterLink, RequirementsContent, RequirementEditor],
   selector: 'app-dashboard-page',
   templateUrl: './dashboard-page.html',
 })
 export class DashboardPage {
   private readonly api = inject(GenerationHistoryApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly listRequests = new Subject<{ page: number; search: string; delay: number }>();
   protected readonly entries = signal<HistoryEntry[]>([]);
+  protected readonly search = signal('');
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly page = signal(1);
   protected readonly hasMore = signal(false);
+  protected readonly emptyHistory = computed(
+    () =>
+      !this.loading() &&
+      !this.error() &&
+      !this.search().trim() &&
+      this.page() === 1 &&
+      !this.hasMore() &&
+      this.entries().length === 0,
+  );
   protected readonly exportingId = signal<string | null>(null);
   protected readonly exportError = signal<{ id: string; message: string } | null>(null);
   private detailSubscription?: Subscription;
@@ -45,6 +58,30 @@ export class DashboardPage {
   private detailDialog?: HTMLDialogElement;
 
   constructor() {
+    this.listRequests
+      .pipe(
+        switchMap(({ page, search, delay }) =>
+          (delay ? timer(delay) : of(0)).pipe(
+            switchMap(() => this.api.list(page, search)),
+            catchError((error: HttpErrorResponse) => {
+              this.error.set(
+                error.status === 401
+                  ? 'Your session has expired. Log in again to view your history.'
+                  : 'Unable to load generation history. Please try again.',
+              );
+              this.loading.set(false);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((result) => {
+        this.entries.set(result.items);
+        this.page.set(result.page);
+        this.hasMore.set(result.hasMore);
+        this.loading.set(false);
+      });
     this.load();
   }
 
@@ -105,29 +142,26 @@ export class DashboardPage {
     this.load();
   }
 
-  protected load(page = this.page()): void {
-    if (this.loading()) return;
+  protected titleSaved(entry: HistoryTitleUpdate): void {
+    this.selectedEntry.update((selected) =>
+      selected?.id === entry.id ? { ...selected, ...entry } : selected,
+    );
+    this.editStatus.set(`Title saved as ${entry.title}.`);
+    this.load(1);
+  }
+
+  protected searchTitles(value: string): void {
+    const previous = this.search().trim();
+    this.search.set(value);
+    const search = value.trim();
+    if (search !== previous) this.load(1, search ? 250 : 0);
+  }
+
+  protected load(page = this.page(), delay = 0): void {
     this.loading.set(true);
     this.error.set('');
-    this.api
-      .list(page)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.entries.set(result.items);
-          this.page.set(result.page);
-          this.hasMore.set(result.hasMore);
-          this.loading.set(false);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.error.set(
-            error.status === 401
-              ? 'Your session has expired. Log in again to view your history.'
-              : 'Unable to load generation history. Please try again.',
-          );
-          this.loading.set(false);
-        },
-      });
+    this.page.set(page);
+    this.listRequests.next({ page, search: this.search().trim(), delay });
   }
 
   protected export(entry: HistoryEntry): void {

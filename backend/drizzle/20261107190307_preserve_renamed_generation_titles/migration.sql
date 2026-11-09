@@ -1,0 +1,1 @@
+ALTER TABLE "generation_history" ADD COLUMN "title_customized" boolean DEFAULT false NOT NULL;

@@ -99,7 +99,12 @@ export class GenerationHistoryRepository {
   ) {
     const [entry] = await this.db
       .update(generationHistory)
-      .set({ title, sourceName, summary, updatedAt: sql`clock_timestamp()` })
+      .set({
+        title: sql`case when ${generationHistory.titleCustomized} then ${generationHistory.title} else ${title} end`,
+        sourceName,
+        summary,
+        updatedAt: sql`clock_timestamp()`,
+      })
       .where(
         and(eq(generationHistory.id, id), eq(generationHistory.userId, userId)),
       )
@@ -132,7 +137,22 @@ export class GenerationHistoryRepository {
       .limit(limit);
   }
 
-  list(userId: string, page: number, pageSize: number) {
+  async rename(userId: string, id: string, title: string) {
+    const [entry] = await this.db
+      .update(generationHistory)
+      .set({ title, titleCustomized: true, updatedAt: sql`clock_timestamp()` })
+      .where(
+        and(eq(generationHistory.id, id), eq(generationHistory.userId, userId)),
+      )
+      .returning({
+        id: generationHistory.id,
+        title: generationHistory.title,
+        updatedAt: generationHistory.updatedAt,
+      });
+    return entry;
+  }
+
+  list(userId: string, page: number, pageSize: number, search: string) {
     return this.db
       .select({
         id: generationHistory.id,
@@ -142,7 +162,14 @@ export class GenerationHistoryRepository {
         updatedAt: generationHistory.updatedAt,
       })
       .from(generationHistory)
-      .where(eq(generationHistory.userId, userId))
+      .where(
+        and(
+          eq(generationHistory.userId, userId),
+          search
+            ? sql`strpos(lower(${generationHistory.title}), lower(${search})) > 0`
+            : undefined,
+        ),
+      )
       .orderBy(desc(generationHistory.updatedAt), desc(generationHistory.id))
       .limit(pageSize + 1)
       .offset((page - 1) * pageSize);

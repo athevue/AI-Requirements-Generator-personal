@@ -48,8 +48,28 @@ export class GenerationHistoryController {
     return this.history.detail(request.userId, id);
   }
 
+  @Patch(':id/title')
+  rename(
+    @Req() request: AuthedRequest,
+    @Param('id') id: string,
+    @Body('title') value: unknown,
+  ) {
+    requireUuid(id);
+    const title = typeof value === 'string' ? value.trim() : '';
+    if (!title || title.length > 160 || /[\r\n\0]/.test(title)) {
+      throw new BadRequestException(
+        'Enter a single-line title of 1 to 160 characters',
+      );
+    }
+    return this.history.rename(request.userId, id, title);
+  }
+
   @Get()
-  list(@Req() request: AuthedRequest, @Query('page') page = '1') {
+  list(
+    @Req() request: AuthedRequest,
+    @Query('page') page = '1',
+    @Query('search') search = '',
+  ) {
     if (
       typeof page !== 'string' ||
       !/^[1-9]\d*$/.test(page) ||
@@ -57,6 +77,15 @@ export class GenerationHistoryController {
     ) {
       throw new BadRequestException('page must be between 1 and 10000');
     }
-    return this.history.list(request.userId, Number(page));
+    if (
+      typeof search !== 'string' ||
+      search.length > 160 ||
+      search.includes('\0')
+    ) {
+      throw new BadRequestException(
+        'search must be text of at most 160 characters',
+      );
+    }
+    return this.history.list(request.userId, Number(page), search.trim());
   }
 }

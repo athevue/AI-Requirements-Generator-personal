@@ -11,7 +11,7 @@ import {
 import { Router } from '@angular/router';
 import { API_URL, AuthService } from '../../core/services/auth.service';
 import { RequirementEditor } from '../../shared/components/requirement-editor/requirement-editor';
-import type { HistoryDetail } from '../../core/services/generation-history-api';
+import type { HistoryDetail, HistoryTitleUpdate } from '../../core/services/generation-history-api';
 import { RequirementsContent } from '../../shared/components/requirements-content/requirements-content';
 import { FileUpload } from './file-upload/file-upload';
 import { normalizeGeneratedSummary } from '../requirements-export/structured-requirements';
@@ -33,7 +33,7 @@ interface GenerationResponse {
   summary: unknown;
   title?: unknown;
   saved?: unknown;
-  entry?: { id?: unknown; updatedAt?: unknown };
+  entry?: { id?: unknown; title?: unknown; updatedAt?: unknown };
   saveError?: unknown;
   matches?: unknown;
   similarityChecked?: unknown;
@@ -174,6 +174,7 @@ export class HomePage {
 
   // Signals for generating requirements
   protected readonly sourceText = signal('');
+  protected readonly sourceWordLimit = 20_000;
   protected readonly sourceWordCount = computed(() => this.sourceText().match(/\S+/g)?.length ?? 0);
   protected readonly isGenerating = signal(false);
   protected readonly provider = signal<'openrouter' | 'local'>('openrouter');
@@ -231,6 +232,12 @@ export class HomePage {
     this.editing.set(true);
   }
 
+  protected titleSaved(entry: HistoryTitleUpdate): void {
+    this.generationTitle.set(entry.title);
+    this.generationUpdatedAt.set(entry.updatedAt);
+    this.editStatus.set('Title saved to Dashboard.');
+  }
+
   protected editorSaved(detail: HistoryDetail): void {
     this.generatedSummary.set(detail.summary ?? '');
     this.editorEntryId.set(detail.id);
@@ -271,9 +278,9 @@ export class HomePage {
     const text = this.sourceText().trim();
     const files = this.selectedFiles();
 
-    if (this.sourceWordCount() > 20_000) {
+    if (this.sourceWordCount() > this.sourceWordLimit) {
       this.generationError.set(
-        `Your description contains ${this.sourceWordCount().toLocaleString('en-US')} words. The limit is 20,000 words.`,
+        `Your description contains ${this.sourceWordCount().toLocaleString('en-US')} words. The limit is ${this.sourceWordLimit.toLocaleString('en-US')} words.`,
       );
       return;
     }
@@ -463,7 +470,11 @@ export class HomePage {
       this.generationSource = source;
       this.generationSourceName.set(files[0]?.name ?? 'Text description');
       this.generationTitle.set(
-        typeof result.title === 'string' ? result.title : 'Generated requirements',
+        typeof result.entry?.title === 'string'
+          ? result.entry.title
+          : typeof result.title === 'string'
+            ? result.title
+            : 'Generated requirements',
       );
       this.generationUpdatedAt.set(
         typeof result.entry?.updatedAt === 'string' ? result.entry.updatedAt : null,
@@ -525,6 +536,9 @@ export class HomePage {
         );
       }
       this.editorEntryId.set(result.entry.id);
+      if (typeof result.entry.title === 'string') {
+        this.generationTitle.set(result.entry.title);
+      }
       this.generationUpdatedAt.set(
         typeof result.entry.updatedAt === 'string' ? result.entry.updatedAt : null,
       );

@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   pgTable,
   text,
@@ -17,6 +18,7 @@ export const generationHistory = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     title: varchar('title', { length: 160 }).notNull(),
+    titleCustomized: boolean('title_customized').notNull().default(false),
     sourceName: varchar('source_name', { length: 255 }).notNull(),
     summary: text('summary'),
     updatedAt: timestamp('updated_at', { withTimezone: true })
